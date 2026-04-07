@@ -1,0 +1,8 @@
+src/services/deviceToken.service.ts(7,42): error TS2339: Property 'deviceToken' does not exist on type 'PrismaClient<PrismaClientOptions, never, DefaultArgs>'.
+src/services/deviceToken.service.ts(12,23): error TS2339: Property 'deviceToken' does not exist on type 'PrismaClient<PrismaClientOptions, never, DefaultArgs>'.
+src/services/deviceToken.service.ts(25,20): error TS2339: Property 'deviceToken' does not exist on type 'PrismaClient<PrismaClientOptions, never, DefaultArgs>'.
+src/services/deviceToken.service.ts(34,21): error TS2339: Property 'deviceToken' does not exist on type 'PrismaClient<PrismaClientOptions, never, DefaultArgs>'.
+src/services/deviceToken.service.ts(51,20): error TS2339: Property 'deviceToken' does not exist on type 'PrismaClient<PrismaClientOptions, never, DefaultArgs>'.
+src/services/deviceToken.service.ts(61,19): error TS2339: Property 'deviceToken' does not exist on type 'PrismaClient<PrismaClientOptions, never, DefaultArgs>'.
+src/services/deviceToken.service.ts(71,20): error TS2339: Property 'deviceToken' does not exist on type 'PrismaClient<PrismaClientOptions, never, DefaultArgs>'.
+src/services/pushNotification.service.ts(121,38): error TS2339: Property 'deviceToken' does not exist on type 'PrismaClient<PrismaClientOptions, never, DefaultArgs>'.
