@@ -8,6 +8,7 @@ interface User {
   username: string;
   displayName: string;
   avatarUrl?: string;
+  bio?: string;
 }
 
 interface AuthState {

@@ -91,4 +91,13 @@ export const postService = {
   },
 };
 
+// Named exports for convenience
+export const uploadMedia = postService.uploadMedia.bind(postService);
+export const createPost = postService.createPost.bind(postService);
+export const getFeed = postService.getFeed.bind(postService);
+export const getExplore = postService.getExplore.bind(postService);
+export const getPostById = postService.getPostById.bind(postService);
+export const deletePost = postService.deletePost.bind(postService);
+export const getUserPosts = postService.getUserPosts.bind(postService);
+
 export default postService;

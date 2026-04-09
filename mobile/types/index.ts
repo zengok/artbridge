@@ -18,6 +18,21 @@ export interface User {
   createdAt?: string;
 }
 
+export interface UserProfile extends User {
+  phone?: string;
+  followerCount?: number;
+  followingCount?: number;
+  postCount?: number;
+  isFollowing?: boolean;
+  isOwnProfile?: boolean;
+  artCategories?: ArtCategory[];
+  stats?: {
+    postCount: number;
+    followerCount: number;
+    followingCount: number;
+  };
+}
+
 export interface Post {
   id: string;
   userId: string;

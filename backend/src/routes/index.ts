@@ -21,7 +21,7 @@ router.use('/upload', uploadRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/rankings', rankingRoutes);
 router.use('/device-tokens', deviceTokenRoutes);
-router.use('/comments', commentRoutes);
-router.use('/likes', likeRoutes);
+router.use('/posts/:postId/comments', commentRoutes);
+router.use('/posts/:postId', likeRoutes);
 
 export default router;

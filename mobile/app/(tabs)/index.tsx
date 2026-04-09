@@ -88,6 +88,10 @@ export default function FeedScreen() {
         renderItem={({ item }) => <PostCard post={item} />}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews={true}
+        maxToRenderPerBatch={10}
+        initialNumToRender={5}
+        windowSize={10}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

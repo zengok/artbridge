@@ -75,15 +75,15 @@ export default function UserProfileScreen() {
             />
             <View style={styles.statsContainer}>
               <View style={styles.statItem}>
-                <Text style={styles.statNumber}>{profile.stats.postCount}</Text>
+                <Text style={styles.statNumber}>{profile.stats?.postCount ?? 0}</Text>
                 <Text style={styles.statLabel}>Gönderi</Text>
               </View>
               <View style={styles.statItem}>
-                <Text style={styles.statNumber}>{profile.stats.followerCount}</Text>
+                <Text style={styles.statNumber}>{profile.stats?.followerCount ?? 0}</Text>
                 <Text style={styles.statLabel}>Takipçi</Text>
               </View>
               <View style={styles.statItem}>
-                <Text style={styles.statNumber}>{profile.stats.followingCount}</Text>
+                <Text style={styles.statNumber}>{profile.stats?.followingCount ?? 0}</Text>
                 <Text style={styles.statLabel}>Takip</Text>
               </View>
             </View>
@@ -93,7 +93,7 @@ export default function UserProfileScreen() {
           {profile.bio && <Text style={styles.bio}>{profile.bio}</Text>}
           
           <View style={styles.categoriesContainer}>
-            {profile.artCategories.map((cat) => (
+            {(profile.artCategories || []).map((cat) => (
               <View key={cat} style={styles.categoryBadge}>
                 <Text style={styles.categoryBadgeText}>{cat}</Text>
               </View>

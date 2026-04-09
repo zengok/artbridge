@@ -42,7 +42,7 @@ export default function PostDetailScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <PostCard post={post} onUserPress={(userId) => router.push(`/user/${userId}`)} />
+        <PostCard post={post} onUserPress={() => router.push(`/user/${post.userId}`)} />
         
         <View style={styles.commentsPlaceholder}>
           <Ionicons name="chatbubbles-outline" size={40} color={Colors.light.textSecondary} />

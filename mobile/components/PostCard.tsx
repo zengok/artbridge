@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, memo } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ interface PostCardProps {
   onUserPress?: () => void;
 }
 
-export default function PostCard({
+function PostCard({
   post,
   onPress,
   onLike,
@@ -105,6 +105,15 @@ export default function PostCard({
     </View>
   );
 }
+
+export default memo(PostCard, (prev, next) => {
+  return (
+    prev.post.id === next.post.id &&
+    prev.post.likeCount === next.post.likeCount &&
+    prev.post.commentCount === next.post.commentCount &&
+    prev.post.isLiked === next.post.isLiked
+  );
+});
 
 const styles = StyleSheet.create({
   container: {
