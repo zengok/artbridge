@@ -1,138 +1,148 @@
-import { Request, Response, NextFunction } from 'express';
-import * as postService from '../services/post.service';
-import { sendResponse } from '../utils/response';
-import { ArtCategory } from '@prisma/client';
+import { Request, Response } from 'express';
+import { postService } from '../services/post.service';
+import { createPostSchema } from '../validators/post.validator';
 
-export const createPost = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const userId = req.user!.userId;
-    const result = await postService.createPost(userId, req.body);
-    return sendResponse(res, 201, true, result, 'Gönderi oluşturuldu');
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const getPostById = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = req.params.id as string;
-    const currentUserId = req.user?.userId;
-    const result = await postService.getPostById(id, currentUserId);
-    return sendResponse(res, 200, true, result);
-  } catch (error: any) {
-    if (error.message.includes('bulunamadı')) {
-      return sendResponse(res, 404, false, null, error.message);
+export const postController = {
+  // POST /api/v1/posts
+  async createPost(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.userId;
+      const data = createPostSchema.parse(req.body);
+      
+      const post = await postService.createPost({
+        userId,
+        ...data,
+        description: data.description || undefined,
+        thumbnailUrl: data.thumbnailUrl || undefined,
+      });
+      
+      res.status(201).json({
+        success: true,
+        data: { post },
+      });
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({
+          success: false,
+          error: error.errors[0].message,
+        });
+      }
+      console.error('[CREATE POST ERROR]', error);
+      res.status(500).json({
+        success: false,
+        error: 'Gönderi oluşturulurken bir hata oluştu',
+      });
     }
-    next(error);
-  }
-};
-
-export const getFeed = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const userId = req.user!.userId;
-    const cursor = req.query.cursor as string;
-    const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
-    
-    const result = await postService.getFeed(userId, cursor, limit);
-    return sendResponse(res, 200, true, result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const getExplore = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const category = req.query.category as ArtCategory | undefined;
-    const cursor = req.query.cursor as string;
-    const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
-    const currentUserId = req.user?.userId;
-    
-    const result = await postService.getExplore(category, cursor, limit, currentUserId);
-    return sendResponse(res, 200, true, result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const getPostsByCategory = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const category = req.params.category as string;
-    const cursor = req.query.cursor as string;
-    const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
-    const currentUserId = req.user?.userId;
-    
-    const result = await postService.getPostsByCategory(category, cursor, limit, currentUserId);
-    return sendResponse(res, 200, true, result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const searchPosts = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const query = req.query.q as string;
-    if (!query) return sendResponse(res, 400, false, null, 'Arama terimi gereklidir');
-    
-    const cursor = req.query.cursor as string;
-    const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
-    const currentUserId = req.user?.userId;
-    
-    const result = await postService.searchPosts(query, cursor, limit, currentUserId);
-    return sendResponse(res, 200, true, result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const updatePost = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = req.params.id as string;
-    const userId = req.user!.userId;
-    const result = await postService.updatePost(id, userId, req.body);
-    return sendResponse(res, 200, true, result, 'Gönderi güncellendi');
-  } catch (error: any) {
-    if (error.message.includes('Yetkisiz') || error.message.includes('bulunamadı')) {
-      return sendResponse(res, error.message.includes('Yetkisiz') ? 403 : 404, false, null, error.message);
+  },
+  
+  // GET /api/v1/posts/feed
+  async getFeed(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user?.userId;
+      const cursor = req.query.cursor as string | undefined;
+      const limit = parseInt(String(req.query.limit)) || 20;
+      const cursorStr = cursor ? String(cursor) : undefined;
+      const result = await postService.getFeed({ userId, cursor: cursorStr, limit });
+      
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      console.error('[GET FEED ERROR]', error);
+      res.status(500).json({
+        success: false,
+        error: 'Feed yüklenirken hata oluştu',
+      });
     }
-    next(error);
-  }
-};
-
-export const deletePost = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = req.params.id as string;
-    const userId = req.user!.userId;
-    await postService.deletePost(id, userId);
-    return sendResponse(res, 200, true, null, 'Gönderi silindi');
-  } catch (error: any) {
-    if (error.message.includes('Yetkisiz') || error.message.includes('bulunamadı')) {
-      return sendResponse(res, error.message.includes('Yetkisiz') ? 403 : 404, false, null, error.message);
+  },
+  
+  // GET /api/v1/posts/explore
+  async getExplore(req: Request, res: Response) {
+    try {
+      const category = req.query.category as any;
+      const cursor = req.query.cursor ? String(req.query.cursor) : undefined;
+      const limit = parseInt(String(req.query.limit)) || 20;
+      
+      const result = await postService.getExplore({ category, cursor, limit });
+      
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      console.error('[GET EXPLORE ERROR]', error);
+      res.status(500).json({
+        success: false,
+        error: 'Keşfet yüklenirken hata oluştu',
+      });
     }
-    next(error);
-  }
-};
-
-export const reportPost = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = req.params.id as string;
-    const userId = req.user!.userId;
-    const { reason, details } = req.body;
-    const { reportService } = require('../services/report.service');
-    const result = await reportService.reportPost(userId, id, reason, details);
-    return sendResponse(res, 200, true, result, 'Gönderi raporlandı');
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const incrementShareCount = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = req.params.id as string;
-    const userId = req.user?.userId;
-    const { shareService } = require('../services/share.service');
-    const result = await shareService.incrementShareCount(id, userId);
-    return sendResponse(res, 200, true, result);
-  } catch (error) {
-    next(error);
-  }
+  },
+  
+  // GET /api/v1/posts/:id
+  async getPostById(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user?.userId;
+      const post = await postService.getPostById(req.params.id as string, userId);
+      
+      if (!post) {
+        return res.status(404).json({
+          success: false,
+          error: 'Gönderi bulunamadı',
+        });
+      }
+      
+      res.json({
+        success: true,
+        data: { post },
+      });
+    } catch (error) {
+      console.error('[GET POST ERROR]', error);
+      res.status(500).json({
+        success: false,
+        error: 'Gönderi yüklenirken hata oluştu',
+      });
+    }
+  },
+  
+  // DELETE /api/v1/posts/:id
+  async deletePost(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.userId;
+      await postService.deletePost(req.params.id as string, userId);
+      
+      res.json({
+        success: true,
+        message: 'Gönderi silindi',
+      });
+    } catch (error: any) {
+      console.error('[DELETE POST ERROR]', error);
+      res.status(400).json({
+        success: false,
+        error: error.message || 'Gönderi silinirken hata oluştu',
+      });
+    }
+  },
+  
+  // GET /api/v1/users/:userId/posts
+  async getUserPosts(req: Request, res: Response) {
+    try {
+      const userId = req.params.userId as string;
+      const cursor = req.query.cursor as string | undefined;
+      const limit = parseInt(req.query.limit as string) || 20;
+      
+      const result = await postService.getUserPosts(userId, cursor, limit);
+      
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      console.error('[GET USER POSTS ERROR]', error);
+      res.status(500).json({
+        success: false,
+        error: 'Gönderiler yüklenirken hata oluştu',
+      });
+    }
+  },
 };

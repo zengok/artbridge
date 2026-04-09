@@ -89,6 +89,7 @@ model Post {
   description   String?     @db.Text
   mediaUrls     Json        @default("[]")
   thumbnailUrl  String?     @db.VarChar(500)
+  mediaType     String      @default("image") @db.VarChar(20)
   likeCount     Int         @default(0)
   commentCount  Int         @default(0)
   shareCount    Int         @default(0)

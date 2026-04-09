@@ -21,3 +21,24 @@ export const authenticate = (req: Request, res: Response, next: NextFunction) =>
     return sendResponse(res, 403, false, undefined, 'Geçersiz veya süresi dolmuş token', 'Invalid or expired token');
   }
 };
+// Opsiyonel auth - token varsa user'ı ekle, yoksa geç
+export const optionalAuth = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return next();
+    }
+    
+    const token = authHeader.split(' ')[1];
+    const decoded = verifyAccessToken(token);
+    
+    (req as any).user = decoded;
+    next();
+  } catch (error) {
+    next();
+  }
+};

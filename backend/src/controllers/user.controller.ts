@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as userService from '../services/user.service';
-import * as postService from '../services/post.service';
+import { postService } from '../services/post.service';
 import { sendResponse } from '../utils/response';
 
 export const getMyProfile = async (req: Request, res: Response, next: NextFunction) => {
@@ -65,7 +65,7 @@ export const getUserPosts = async (req: Request, res: Response, next: NextFuncti
     const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
     const currentUserId = req.user?.userId;
     
-    const result = await postService.getUserPosts(id, cursor, limit, currentUserId);
+    const result = await postService.getUserPosts(id, cursor, limit);
     return sendResponse(res, 200, true, result);
   } catch (error) {
     next(error);

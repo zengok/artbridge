@@ -1,92 +1,119 @@
-import React from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
+import { useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  RefreshControl,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
-import { useInfiniteFeed } from '../../hooks/usePosts';
+import { useFocusEffect } from 'expo-router';
+import { postService } from '../../services/post.service';
+import { Post } from '../../types';
 import PostCard from '../../components/PostCard';
-import { Colors } from '../../constants/Colors';
-import { useRouter } from 'expo-router';
 
 export default function FeedScreen() {
-  const router = useRouter();
-  const { 
-    data, 
-    isLoading, 
-    isError, 
-    refetch, 
-    fetchNextPage, 
-    hasNextPage, 
-    isFetchingNextPage 
-  } = useInfiniteFeed();
-
-  const posts = data?.pages.flatMap(page => page.data) || [];
-
-  const handleRefresh = () => {
-    refetch();
-  };
-
-  const handleEndReached = () => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
+  
+  const loadFeed = async (refresh = false) => {
+    try {
+      if (refresh) {
+        setRefreshing(true);
+      } else if (posts.length === 0) {
+        setLoading(true);
+      }
+      
+      const result = await postService.getFeed();
+      setPosts(result.data);
+      setNextCursor(result.nextCursor);
+      setHasMore(result.hasMore);
+    } catch (error) {
+      console.error('[FEED] Load error:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   };
-
-  const renderEmpty = () => {
-    if (isLoading) return null; // Wait for skeleton/loader
-    return (
-      <View style={styles.emptyContainer}>
-        <Ionicons name="images-outline" size={60} color={Colors.light.textSecondary} />
-        <Text style={styles.emptyText}>Henüz gönderi yok.</Text>
-        <Text style={styles.emptySubtext}>Keşfet sayfasından ilham al!</Text>
-      </View>
-    );
+  
+  const loadMore = async () => {
+    if (!hasMore || loadingMore || !nextCursor) return;
+    
+    try {
+      setLoadingMore(true);
+      const result = await postService.getFeed(nextCursor);
+      setPosts((prev) => [...prev, ...result.data]);
+      setNextCursor(result.nextCursor);
+      setHasMore(result.hasMore);
+    } catch (error) {
+      console.error('[FEED] Load more error:', error);
+    } finally {
+      setLoadingMore(false);
+    }
   };
-
+  
+  useFocusEffect(
+    useCallback(() => {
+      loadFeed();
+    }, [])
+  );
+  
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.logo}>🎨 ArtBridge</Text>
+        </View>
+        <View style={styles.centerContent}>
+          <ActivityIndicator size="large" color="#1A5276" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+  
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>ArtBridge</Text>
-        <Ionicons name="notifications-outline" size={24} color={Colors.light.textPrimary} />
+        <Text style={styles.logo}>🎨 ArtBridge</Text>
       </View>
-
-      {isLoading && posts.length === 0 ? (
-        <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color={Colors.light.primary} />
-        </View>
-      ) : isError ? (
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Gönderiler yüklenirken bir hata oluştu.</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={posts}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <PostCard 
-              post={item} 
-              onPress={() => router.push(`/post/${item.id}`)}
-              onUserPress={(userId) => router.push(`/user/${userId}`)}
-            />
-          )}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          onEndReached={handleEndReached}
-          onEndReachedThreshold={0.5}
-          ListEmptyComponent={renderEmpty}
-          ListFooterComponent={
-            isFetchingNextPage ? (
-              <ActivityIndicator style={{ marginVertical: 20 }} color={Colors.light.primary} />
-            ) : null
-          }
-          refreshControl={
-            <RefreshControl
-              refreshing={isLoading}
-              onRefresh={handleRefresh}
-              colors={[Colors.light.primary]}
-            />
-          }
-        />
-      )}
+      
+      <FlatList
+        data={posts}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => <PostCard post={item} />}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadFeed(true)}
+            tintColor="#1A5276"
+          />
+        }
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyIcon}>🎨</Text>
+            <Text style={styles.emptyTitle}>Henüz gönderi yok</Text>
+            <Text style={styles.emptyText}>
+              İlk gönderini paylaş ve sanatını dünyayla buluştur!
+            </Text>
+          </View>
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={styles.footer}>
+              <ActivityIndicator color="#1A5276" />
+            </View>
+          ) : null
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -94,61 +121,53 @@ export default function FeedScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F0F2F5', // Light gray background for feed
+    backgroundColor: '#F8F9FA',
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: Colors.light.background,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.surface,
+    borderBottomColor: '#E5E7EB',
   },
-  headerTitle: {
+  logo: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: Colors.light.primary,
+    fontWeight: '700',
+    color: '#1A5276',
   },
   listContent: {
     padding: 16,
+    flexGrow: 1,
   },
-  loadingContainer: {
+  centerContent: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  loaderContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  errorText: {
-    color: Colors.light.error,
-    fontSize: 16,
-    textAlign: 'center',
   },
   emptyContainer: {
-    alignItems: 'center',
+    flex: 1,
     justifyContent: 'center',
-    paddingVertical: 100,
+    alignItems: 'center',
+    paddingVertical: 80,
+  },
+  emptyIcon: {
+    fontSize: 64,
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#2C3E50',
+    marginBottom: 8,
   },
   emptyText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: Colors.light.textPrimary,
-    marginTop: 16,
-  },
-  emptySubtext: {
     fontSize: 14,
-    color: Colors.light.textSecondary,
-    marginTop: 8,
+    color: '#7F8C8D',
+    textAlign: 'center',
+    paddingHorizontal: 40,
+    lineHeight: 20,
+  },
+  footer: {
+    paddingVertical: 20,
   },
 });

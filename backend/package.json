@@ -9,7 +9,7 @@
     "build": "tsc",
     "lint": "eslint src/**/*.ts",
     "test": "jest",
-    "db:seed": "ts-node -r tsconfig-paths/register prisma/seed.ts",
+    "db:seed": "ts-node prisma/seed.ts",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev"

@@ -1,60 +1,94 @@
 import api from './api';
-import { PaginatedResponse, Post, CreatePostData } from '../types';
-import * as FileSystem from 'expo-file-system';
-import { Platform } from 'react-native';
+import { Post, PaginatedResponse, CreatePostData, UploadResult } from '../types';
 
-export const getFeed = async (cursor?: string): Promise<PaginatedResponse<Post>> => {
-  const response = await api.get('/posts/feed', { params: { cursor } });
-  return response.data.data;
-};
-
-export const getExplore = async (category?: string, cursor?: string): Promise<PaginatedResponse<Post>> => {
-  const response = await api.get('/posts/explore', { params: { category, cursor } });
-  return response.data.data;
-};
-
-export const getPostById = async (id: string): Promise<Post> => {
-  const response = await api.get(`/posts/${id}`);
-  return response.data.data;
-};
-
-export const createPost = async (data: CreatePostData): Promise<Post> => {
-  const response = await api.post('/posts', data);
-  return response.data.data;
-};
-
-export const deletePost = async (id: string): Promise<void> => {
-  await api.delete(`/posts/${id}`);
-};
-
-export const uploadMedia = async (uri: string, type: 'image' | 'video'): Promise<{ url: string, thumbnailUrl?: string }> => {
-  const fileInfo = await FileSystem.getInfoAsync(uri);
-  if (!fileInfo.exists) throw new Error('Dosya bulunamadı');
-
-  const formData = new FormData();
-  const filename = uri.split('/').pop() || 'upload.jpg';
-  
-  // React Native FormData gereksinimleri
-  formData.append(type as string, {
-    uri: Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
-    name: filename,
-    type: type === 'image' ? 'image/jpeg' : 'video/mp4',
-  } as any);
-
-  try {
-    const endpoint = type === 'image' ? '/upload/image' : '/upload/video';
-    const response = await api.post(endpoint, formData, {
+export const postService = {
+  // Medya yükle
+  async uploadMedia(
+    uri: string,
+    type: 'image' | 'video' = 'image'
+  ): Promise<UploadResult> {
+    const formData = new FormData();
+    
+    // URI'den dosya adı ve uzantı al
+    const filename = uri.split('/').pop() || `upload_${Date.now()}`;
+    const match = /\.(\w+)$/.exec(filename);
+    const ext = match ? match[1] : type === 'video' ? 'mp4' : 'jpg';
+    
+    const mimeType = type === 'video' 
+      ? `video/${ext}` 
+      : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+    
+    formData.append('media', {
+      uri,
+      name: filename,
+      type: mimeType,
+    } as any);
+    
+    const response = await api.post('/upload/media', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      timeout: 60000, // 60 saniye
     });
-
-    return {
-      url: response.data.data.url,
-      thumbnailUrl: response.data.data.thumbnailUrl
-    };
-  } catch (error) {
-    console.error('Upload Error:', error);
-    throw error;
-  }
+    
+    return response.data.data;
+  },
+  
+  // Gönderi oluştur
+  async createPost(data: CreatePostData): Promise<Post> {
+    const response = await api.post('/posts', data);
+    return response.data.data.post;
+  },
+  
+  // Feed
+  async getFeed(cursor?: string, limit: number = 20): Promise<PaginatedResponse<Post>> {
+    const params = new URLSearchParams();
+    if (cursor) params.append('cursor', cursor);
+    params.append('limit', limit.toString());
+    
+    const response = await api.get(`/posts/feed?${params.toString()}`);
+    return response.data.data;
+  },
+  
+  // Keşfet
+  async getExplore(
+    category?: string,
+    cursor?: string,
+    limit: number = 20
+  ): Promise<PaginatedResponse<Post>> {
+    const params = new URLSearchParams();
+    if (category) params.append('category', category);
+    if (cursor) params.append('cursor', cursor);
+    params.append('limit', limit.toString());
+    
+    const response = await api.get(`/posts/explore?${params.toString()}`);
+    return response.data.data;
+  },
+  
+  // Tekil gönderi
+  async getPostById(id: string): Promise<Post> {
+    const response = await api.get(`/posts/${id}`);
+    return response.data.data.post;
+  },
+  
+  // Gönderi sil
+  async deletePost(id: string): Promise<void> {
+    await api.delete(`/posts/${id}`);
+  },
+  
+  // Kullanıcının gönderileri
+  async getUserPosts(
+    userId: string,
+    cursor?: string,
+    limit: number = 20
+  ): Promise<PaginatedResponse<Post>> {
+    const params = new URLSearchParams();
+    if (cursor) params.append('cursor', cursor);
+    params.append('limit', limit.toString());
+    
+    const response = await api.get(`/users/${userId}/posts?${params.toString()}`);
+    return response.data.data;
+  },
 };
+
+export default postService;

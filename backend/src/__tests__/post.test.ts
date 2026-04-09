@@ -1,6 +1,6 @@
 import request from 'supertest';
 import app from '../app';
-import * as postService from '../services/post.service';
+import { postService } from '../services/post.service';
 import { likeService } from '../services/like.service';
 
 jest.mock('../services/post.service');

@@ -1,187 +1,293 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Image,
+  ScrollView,
+  Alert,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Colors } from '../../constants/Colors';
-import { ART_CATEGORIES } from '../../constants/categories';
-import { useCreatePost } from '../../hooks/usePosts';
-import { uploadMedia } from '../../services/post.service';
-import { useRouter } from 'expo-router';
-import { ArtCategory } from '../../types';
+import { router } from 'expo-router';
+import { postService } from '../../services/post.service';
+import { CATEGORIES, ArtCategory } from '../../types';
 
 export default function CreateScreen() {
-  const router = useRouter();
-  const createPostMutation = useCreatePost();
-  
-  const [selectedMedia, setSelectedMedia] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [category, setCategory] = useState<ArtCategory | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<ArtCategory | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-
-  const isFormValid = title.trim().length >= 3 && category !== null && selectedMedia.length > 0;
-
-  const pickMedia = async () => {
-    // Determine max media logic... If a video is selected, no other media
-    // We'll keep it simple: allow multiple media via ImagePicker
+  const [loading, setLoading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  
+  const pickImage = async () => {
+    // İzin iste
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert(
+        'İzin Gerekli',
+        'Fotoğraflarınıza erişim izni vermeniz gerekiyor.'
+      );
+      return;
+    }
+    
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.All,
-      allowsMultipleSelection: true,
-      selectionLimit: 5,
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
       quality: 0.8,
     });
-
-    if (!result.canceled) {
-      setSelectedMedia(result.assets);
+    
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
     }
   };
-
-  const handleShare = async () => {
-    if (!isFormValid) return;
-
+  
+  const takePhoto = async () => {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('İzin Gerekli', 'Kamera erişim izni gerekiyor.');
+      return;
+    }
+    
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+    }
+  };
+  
+  const showImageOptions = () => {
+    Alert.alert(
+      'Medya Ekle',
+      'Bir kaynak seçin',
+      [
+        { text: 'Galeri', onPress: pickImage },
+        { text: 'Kamera', onPress: takePhoto },
+        { text: 'İptal', style: 'cancel' },
+      ]
+    );
+  };
+  
+  const resetForm = () => {
+    setImageUri(null);
+    setCategory(null);
+    setTitle('');
+    setDescription('');
+    setUploadProgress(0);
+  };
+  
+  const handleSubmit = async () => {
+    if (!imageUri) {
+      Alert.alert('Eksik Bilgi', 'Lütfen bir medya seçin');
+      return;
+    }
+    
+    if (!category) {
+      Alert.alert('Eksik Bilgi', 'Lütfen bir kategori seçin');
+      return;
+    }
+    
+    if (!title.trim()) {
+      Alert.alert('Eksik Bilgi', 'Lütfen bir başlık girin');
+      return;
+    }
+    
+    if (title.trim().length < 3) {
+      Alert.alert('Hata', 'Başlık en az 3 karakter olmalı');
+      return;
+    }
+    
+    setLoading(true);
+    setUploadProgress(20);
+    
     try {
-      setIsUploading(true);
+      // 1. Medya yükle
+      console.log('[CREATE] Uploading media...');
+      setUploadProgress(40);
+      const uploadResult = await postService.uploadMedia(imageUri, 'image');
       
-      const uploadedUrls: string[] = [];
-      let thumbnailUrl: string | undefined = undefined;
-
-      // Yükleme işlemi
-      for (const asset of selectedMedia) {
-        const type = asset.type === 'video' ? 'video' : 'image';
-        const res = await uploadMedia(asset.uri, type);
-        uploadedUrls.push(res.url);
-        if (res.thumbnailUrl && !thumbnailUrl) {
-          thumbnailUrl = res.thumbnailUrl;
-        }
-      }
-
-      await createPostMutation.mutateAsync({
-        title,
-        description,
-        category: category!,
-        mediaUrls: uploadedUrls,
-        thumbnailUrl
+      console.log('[CREATE] Upload complete:', uploadResult.url);
+      setUploadProgress(70);
+      
+      // 2. Gönderi oluştur
+      console.log('[CREATE] Creating post...');
+      await postService.createPost({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        category,
+        mediaUrls: [uploadResult.url],
+        thumbnailUrl: uploadResult.thumbnailUrl,
+        mediaType: uploadResult.mediaType,
       });
-
-      // Başarılı olduğunda
-      Alert.alert('Başarılı', 'Gönderi başarıyla paylaşıldı!');
       
-      // Reset form
-      setSelectedMedia([]);
-      setTitle('');
-      setDescription('');
-      setCategory(null);
+      setUploadProgress(100);
       
-      router.replace('/(tabs)');
-    } catch (error) {
-      Alert.alert('Hata', 'Gönderi paylaşılırken bir hata oluştu');
+      Alert.alert('Başarılı! 🎉', 'Gönderin paylaşıldı!', [
+        {
+          text: 'Tamam',
+          onPress: () => {
+            resetForm();
+            router.replace('/(tabs)');
+          },
+        },
+      ]);
+    } catch (error: any) {
+      console.error('[CREATE ERROR]', error);
+      Alert.alert(
+        'Hata',
+        error.response?.data?.error || 'Gönderi oluşturulamadı'
+      );
     } finally {
-      setIsUploading(false);
+      setLoading(false);
+      setUploadProgress(0);
     }
   };
-
+  
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Yeni Gönderi</Text>
-        <TouchableOpacity 
-          style={[styles.shareButton, !isFormValid && styles.shareButtonDisabled]}
-          onPress={handleShare}
-          disabled={!isFormValid || isUploading || createPostMutation.isPending}
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Yeni Gönderi</Text>
+          <TouchableOpacity
+            style={[
+              styles.submitButton,
+              (!imageUri || !category || !title || loading) && styles.submitButtonDisabled,
+            ]}
+            onPress={handleSubmit}
+            disabled={!imageUri || !category || !title || loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <Text style={styles.submitButtonText}>Paylaş</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+        
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
         >
-          {isUploading || createPostMutation.isPending ? (
-            <ActivityIndicator color="#FFF" size="small" />
-          ) : (
-            <Text style={styles.shareButtonText}>Paylaş</Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* Media Selector */}
-        <TouchableOpacity style={styles.mediaContainer} onPress={pickMedia}>
-          {selectedMedia.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {selectedMedia.map((media, index) => (
-                <View key={index} style={styles.mediaPreview}>
-                  <Image source={{ uri: media.uri }} style={styles.previewImage} />
-                  {media.type === 'video' && (
-                    <View style={styles.videoIconOverlay}>
-                      <Ionicons name="videocam" size={24} color="#FFF" />
-                    </View>
-                  )}
-                  {/* Small change button overlay */}
-                  {index === 0 && (
-                    <View style={styles.changeMediaOverlay}>
-                       <Text style={styles.changeMediaText}>Değiştir</Text>
-                    </View>
-                  )}
+          {/* Medya Seçimi */}
+          <TouchableOpacity
+            style={styles.mediaContainer}
+            onPress={showImageOptions}
+            disabled={loading}
+          >
+            {imageUri ? (
+              <>
+                <Image source={{ uri: imageUri }} style={styles.mediaPreview} />
+                <View style={styles.mediaOverlay}>
+                  <Text style={styles.mediaOverlayText}>Değiştir</Text>
                 </View>
-              ))}
-            </ScrollView>
-          ) : (
-            <View style={styles.emptyMedia}>
-              <Ionicons name="camera-outline" size={40} color={Colors.light.textSecondary} />
-              <Text style={styles.emptyMediaText}>Fotoğraf veya Video Ekle</Text>
+              </>
+            ) : (
+              <View style={styles.mediaPlaceholder}>
+                <Text style={styles.mediaPlaceholderIcon}>📷</Text>
+                <Text style={styles.mediaPlaceholderText}>
+                  Fotoğraf Ekle
+                </Text>
+                <Text style={styles.mediaPlaceholderSubtext}>
+                  Galeriden seç veya kameradan çek
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+          
+          {/* Loading Progress */}
+          {loading && uploadProgress > 0 && (
+            <View style={styles.progressContainer}>
+              <View style={styles.progressBar}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { width: `${uploadProgress}%` },
+                  ]}
+                />
+              </View>
+              <Text style={styles.progressText}>
+                {uploadProgress < 70 ? 'Yükleniyor...' : 'Paylaşılıyor...'}
+              </Text>
             </View>
           )}
-        </TouchableOpacity>
-
-        {/* Categories */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Kategori Seçin</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesList}>
-            {ART_CATEGORIES.map((cat) => (
+          
+          {/* Kategori Seçimi */}
+          <Text style={styles.label}>Kategori</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoriesContainer}
+          >
+            {CATEGORIES.map((cat) => (
               <TouchableOpacity
-                key={cat.id}
+                key={cat.value}
                 style={[
                   styles.categoryChip,
-                  category === cat.id && styles.categoryChipSelected
+                  category === cat.value && {
+                    backgroundColor: cat.color,
+                    borderColor: cat.color,
+                  },
                 ]}
-                onPress={() => setCategory(cat.id as ArtCategory)}
+                onPress={() => setCategory(cat.value)}
+                disabled={loading}
               >
-                <Text style={[
-                  styles.categoryChipText,
-                  category === cat.id && styles.categoryChipTextSelected
-                ]}>
-                  {cat.label}
+                <Text
+                  style={[
+                    styles.categoryChipText,
+                    category === cat.value && styles.categoryChipTextSelected,
+                  ]}
+                >
+                  {cat.icon} {cat.label}
                 </Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
-        </View>
-
-        {/* Title Input */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Eser Başlığı</Text>
+          
+          {/* Başlık */}
+          <Text style={styles.label}>Başlık</Text>
           <TextInput
             style={styles.input}
             placeholder="Eserinize bir başlık verin..."
-            placeholderTextColor={Colors.light.textSecondary}
+            placeholderTextColor="#95A5A6"
             value={title}
             onChangeText={setTitle}
             maxLength={200}
+            editable={!loading}
           />
-        </View>
-
-        {/* Description Input */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Eser Açıklaması</Text>
+          <Text style={styles.charCount}>{title.length}/200</Text>
+          
+          {/* Açıklama */}
+          <Text style={styles.label}>Açıklama (opsiyonel)</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
             placeholder="Eseriniz hakkında bir şeyler yazın..."
-            placeholderTextColor={Colors.light.textSecondary}
+            placeholderTextColor="#95A5A6"
             value={description}
             onChangeText={setDescription}
             multiline
             numberOfLines={4}
             maxLength={2000}
             textAlignVertical="top"
+            editable={!loading}
           />
-        </View>
-      </ScrollView>
+          <Text style={styles.charCount}>{description.length}/2000</Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -189,130 +295,161 @@ export default function CreateScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: '#FFFFFF',
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.surface,
+    borderBottomColor: '#E5E7EB',
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: Colors.light.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#2C3E50',
   },
-  shareButton: {
-    backgroundColor: Colors.light.primary,
-    paddingHorizontal: 16,
+  submitButton: {
+    backgroundColor: '#1A5276',
+    paddingHorizontal: 20,
     paddingVertical: 8,
     borderRadius: 20,
+    minWidth: 80,
+    alignItems: 'center',
   },
-  shareButtonDisabled: {
-    backgroundColor: Colors.light.textSecondary,
-    opacity: 0.5,
+  submitButtonDisabled: {
+    backgroundColor: '#BDC3C7',
   },
-  shareButtonText: {
-    color: '#FFF',
-    fontWeight: 'bold',
+  submitButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  scrollView: {
+    flex: 1,
   },
   content: {
     padding: 16,
   },
   mediaContainer: {
     width: '100%',
-    height: 250,
-    backgroundColor: Colors.light.surface,
-    borderRadius: 16,
+    aspectRatio: 1,
+    borderRadius: 12,
     overflow: 'hidden',
+    backgroundColor: '#F8F9FA',
     marginBottom: 24,
   },
-  emptyMedia: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyMediaText: {
-    marginTop: 8,
-    fontSize: 16,
-    color: Colors.light.textSecondary,
-    fontWeight: '500',
-  },
   mediaPreview: {
-    width: 250,
-    height: 250,
-    position: 'relative',
-  },
-  previewImage: {
     width: '100%',
     height: '100%',
   },
-  videoIconOverlay: {
+  mediaOverlay: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 20,
-    padding: 6,
-  },
-  changeMediaOverlay: {
-    position: 'absolute',
-    bottom: 8,
-    right: 8,
+    top: 12,
+    right: 12,
     backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
+    borderRadius: 16,
+  },
+  mediaOverlayText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  mediaPlaceholder: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    borderStyle: 'dashed',
     borderRadius: 12,
   },
-  changeMediaText: {
-    color: '#FFF',
-    fontSize: 12,
-    fontWeight: 'bold',
+  mediaPlaceholderIcon: {
+    fontSize: 48,
+    marginBottom: 12,
   },
-  section: {
-    marginBottom: 24,
-  },
-  label: {
+  mediaPlaceholderText: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.light.textPrimary,
-    marginBottom: 8,
+    color: '#2C3E50',
+    marginBottom: 4,
   },
-  categoriesList: {
+  mediaPlaceholderSubtext: {
+    fontSize: 13,
+    color: '#7F8C8D',
+  },
+  progressContainer: {
+    marginBottom: 20,
+  },
+  progressBar: {
+    height: 6,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#1A5276',
+    borderRadius: 3,
+  },
+  progressText: {
+    marginTop: 8,
+    fontSize: 13,
+    color: '#7F8C8D',
+    textAlign: 'center',
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#2C3E50',
+    marginBottom: 8,
+    marginTop: 8,
+  },
+  categoriesContainer: {
+    paddingVertical: 4,
     gap: 8,
   },
   categoryChip: {
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: Colors.light.surface,
-    borderWidth: 1,
-    borderColor: Colors.light.surface,
-  },
-  categoryChipSelected: {
-    backgroundColor: Colors.light.accent,
-    borderColor: Colors.light.accent,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#F8F9FA',
+    marginRight: 8,
   },
   categoryChipText: {
-    color: Colors.light.textPrimary,
+    fontSize: 14,
     fontWeight: '500',
+    color: '#2C3E50',
   },
   categoryChipTextSelected: {
-    color: '#FFF',
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
   input: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: '#F8F9FA',
     borderWidth: 1,
-    borderColor: Colors.light.surface,
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 16,
-    color: Colors.light.textPrimary,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: '#2C3E50',
   },
   textArea: {
     minHeight: 100,
+    paddingTop: 12,
+  },
+  charCount: {
+    fontSize: 11,
+    color: '#95A5A6',
+    textAlign: 'right',
+    marginTop: 4,
+    marginBottom: 12,
   },
 });

@@ -1,166 +1,212 @@
-import 'dotenv/config';
 import { PrismaClient, ArtCategory } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-const MOCK_IMAGES = [
-  'https://picsum.photos/seed/art1/800/800',
-  'https://picsum.photos/seed/art2/800/800',
-  'https://picsum.photos/seed/art3/800/800',
-  'https://picsum.photos/seed/art4/800/800',
-  'https://picsum.photos/seed/art5/800/800',
-  'https://picsum.photos/seed/art6/800/800',
-  'https://picsum.photos/seed/art7/800/800',
-  'https://picsum.photos/seed/art8/800/800',
-  'https://picsum.photos/seed/art9/800/800',
-  'https://picsum.photos/seed/art10/800/800',
+const seedUsers = [
+  {
+    email: 'ayse@artbridge.app',
+    username: 'aysedemir',
+    displayName: 'Ayşe Demir',
+    bio: 'Ressam ve illüstratör 🎨',
+    category: 'RESIM' as ArtCategory,
+  },
+  {
+    email: 'mehmet@artbridge.app',
+    username: 'mehmetkara',
+    displayName: 'Mehmet Kara',
+    bio: 'Gitarist ve söz yazarı 🎸',
+    category: 'MUZIK' as ArtCategory,
+  },
+  {
+    email: 'zeynep@artbridge.app',
+    username: 'zeynepyilmaz',
+    displayName: 'Zeynep Yılmaz',
+    bio: 'Dansçı ve koreograf 💃',
+    category: 'DANS' as ArtCategory,
+  },
+  {
+    email: 'can@artbridge.app',
+    username: 'canustun',
+    displayName: 'Can Üstün',
+    bio: 'Oyuncu ve yazar 🎭',
+    category: 'TIYATRO' as ArtCategory,
+  },
+  {
+    email: 'elif@artbridge.app',
+    username: 'elifkaya',
+    displayName: 'Elif Kaya',
+    bio: 'Fotoğraf sanatçısı 📷',
+    category: 'FOTOGRAF' as ArtCategory,
+  },
 ];
 
-const USERS = [
-  { email: 'muzisyen@artbridge.com', username: 'elif_muzik', displayName: 'Elif Kaya', bio: '🎵 Klasik gitar ve piyano tutkunu', artCategories: [ArtCategory.MUZIK], avatar: 'https://i.pravatar.cc/150?u=elif' },
-  { email: 'ressam@artbridge.com', username: 'ahmet_ressam', displayName: 'Ahmet Çelik', bio: '🎨 Soyut ve empresyonizm üzerine çalışıyorum', artCategories: [ArtCategory.RESIM, ArtCategory.FOTOGRAF], avatar: 'https://i.pravatar.cc/150?u=ahmet' },
-  { email: 'dansci@artbridge.com', username: 'zeynep_dans', displayName: 'Zeynep Arslan', bio: '💃 Flamenko ve çağdaş dans', artCategories: [ArtCategory.DANS], avatar: 'https://i.pravatar.cc/150?u=zeynep' },
-  { email: 'yazar@artbridge.com', username: 'mehmet_yazar', displayName: 'Mehmet Demir', bio: '📝 Şiir ve kısa hikaye yazarı', artCategories: [ArtCategory.EDEBIYAT], avatar: 'https://i.pravatar.cc/150?u=mehmet' },
-  { email: 'tiyatro@artbridge.com', username: 'selin_sahne', displayName: 'Selin Yıldız', bio: '🎭 Tiyatro oyuncusu ve yönetmen', artCategories: [ArtCategory.TIYATRO], avatar: 'https://i.pravatar.cc/150?u=selin' },
+const postTitles: Record<ArtCategory, string[]> = {
+  MUZIK: [
+    'Yeni besteme ilk adım',
+    'Klasik gitar ile Vivaldi yorumum',
+    'Caz standartları - stüdyo çekimi',
+    'Türk halk müziği enstrümantali',
+    'Elektro gitar solo',
+  ],
+  TIYATRO: [
+    'Hamlet monoloğum',
+    'Kısa film için hazırlık',
+    'Standup gösterimden bir kesit',
+    'Doğaçlama tiyatro provası',
+    'Sahne performansım',
+  ],
+  RESIM: [
+    'Yağlı boya portre çalışması',
+    'Sulu boya manzara',
+    'Akrilik abstract eser',
+    'Karakalem çalışmalarım',
+    'Dijital illüstrasyonum',
+  ],
+  DANS: [
+    'Modern dans performansı',
+    'Bale pratiği',
+    'Hip hop freestyle',
+    'Halk oyunları gösterisi',
+    'Kontemporary solo',
+  ],
+  EDEBIYAT: [
+    'Yeni şiirimden bir kesit',
+    'Kısa öykü paylaşımı',
+    'Yazım sürecinden notlar',
+    'Deneme yazım',
+    'Günlük sayfalarımdan',
+  ],
+  FOTOGRAF: [
+    'Sokak fotoğrafçılığı serisi',
+    'Portre çekimim',
+    'Doğa manzaraları',
+    'Siyah beyaz deneyim',
+    'Mimari fotoğraflar',
+  ],
+  DIGER: [
+    'Sanatsal üretimim',
+    'Karışık teknik çalışma',
+    'Yeni projem',
+    'İlhamımdan yansıyanlar',
+    'Yaratıcı süreç',
+  ],
+};
+
+const descriptions = [
+  'Bu eserim üzerinde haftalardır çalışıyordum. Umarım beğenirsiniz!',
+  'Sanatın sınırlarını zorlamak için yaptığım yeni bir çalışma.',
+  'İlham aldığım anları sizinle paylaşmak istedim.',
+  'Geri bildirimlerinizi merakla bekliyorum.',
+  'Bu projemdeki en yeni gelişmeler.',
+  'Uzun süredir üzerinde düşündüğüm bir konseptin somutlaşmış hali.',
+  'Yeni tekniklerimi deniyorum, ne düşünüyorsunuz?',
 ];
 
-const POSTS_DATA = [
-  { title: 'Gitar Solosu', description: 'Bugün yeni bir gitar solosu kaydettim 🎸', category: ArtCategory.MUZIK },
-  { title: 'Soyut Dizi', description: 'Yeni soyut serimden bir eser', category: ArtCategory.RESIM },
-  { title: 'Sahne Anı', description: 'Dün geceki gösterimden bir kare 💃', category: ArtCategory.DANS },
-  { title: 'Şiir: Yağmur', description: 'Sonbahar yağmurundan ilham aldım...', category: ArtCategory.EDEBIYAT },
-  { title: 'Provadan Kareler', description: 'Yeni piyesimizin provaları devam ediyor!', category: ArtCategory.TIYATRO },
-  { title: 'Piyano Etüdü', description: 'Chopin Etüt No.12 çalışması', category: ArtCategory.MUZIK },
-  { title: 'Renk Denemesi', description: 'Turuncu ve mavi... zıtlıkların uyumu', category: ArtCategory.RESIM },
-  { title: 'Sokak Fotoğrafçılığı', description: 'Beyoğlu sokaklarından kareler 📷', category: ArtCategory.FOTOGRAF },
-];
+const random = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
 async function main() {
   console.log('🌱 Seed başlıyor...');
-
-  // Mevcut test verilerini temizle (isteğe bağlı)
-  await prisma.like.deleteMany({});
-  await prisma.comment.deleteMany({});
-  await prisma.post.deleteMany({});
-  await prisma.follow.deleteMany({});
-  await prisma.notification.deleteMany({});
-  await prisma.user.deleteMany({ where: { email: { in: USERS.map(u => u.email) } } });
-
-  const hashedPassword = await bcrypt.hash('Password123!', 10);
+  
+  const passwordHash = await bcrypt.hash('test123', 12);
+  
   const createdUsers = [];
-
-  // Kullanıcıları oluştur
-  for (const user of USERS) {
-    const created = await prisma.user.create({
-      data: {
-        email: user.email,
-        username: user.username,
-        displayName: user.displayName,
-        bio: user.bio,
-        passwordHash: hashedPassword,
-        avatarUrl: user.avatar,
-        artCategories: user.artCategories,
-      }
-    });
-    createdUsers.push(created);
-    console.log(`✅ Kullanıcı oluşturuldu: ${created.username}`);
-  }
-
-  // Takip ilişkileri
-  for (let i = 0; i < createdUsers.length; i++) {
-    for (let j = 0; j < createdUsers.length; j++) {
-      if (i !== j) {
-        await prisma.follow.create({
-          data: {
-            followerId: createdUsers[i].id,
-            followingId: createdUsers[j].id,
-          }
-        }).catch(() => {}); // ignore duplicates
-      }
+  for (const userData of seedUsers) {
+    try {
+      const user = await prisma.user.upsert({
+        where: { email: userData.email },
+        update: {},
+        create: {
+          email: userData.email,
+          username: userData.username,
+          passwordHash,
+          displayName: userData.displayName,
+          bio: userData.bio,
+          avatarUrl: `https://i.pravatar.cc/300?u=${userData.username}`,
+        },
+      });
+      createdUsers.push({ ...user, category: userData.category });
+      console.log(`✓ Kullanıcı oluşturuldu: ${user.displayName}`);
+    } catch (error) {
+      console.error(`✗ Kullanıcı oluşturulamadı: ${userData.displayName}`, error);
     }
   }
-  console.log('✅ Takip ilişkileri oluşturuldu');
-
-  // Gönderileri oluştur
-  const createdPosts = [];
-  for (let i = 0; i < POSTS_DATA.length; i++) {
-    const userIndex = i % createdUsers.length;
-    const post = await prisma.post.create({
-      data: {
-        userId: createdUsers[userIndex].id,
-        title: POSTS_DATA[i].title,
-        description: POSTS_DATA[i].description,
-        category: POSTS_DATA[i].category,
-        mediaUrls: [MOCK_IMAGES[i % MOCK_IMAGES.length]],
-        thumbnailUrl: MOCK_IMAGES[i % MOCK_IMAGES.length],
-        likeCount: 0,
-        commentCount: 0,
-      }
-    });
-    createdPosts.push(post);
-  }
-  console.log(`✅ ${createdPosts.length} gönderi oluşturuldu`);
-
-  // Beğeniler
-  let likeCount = 0;
-  for (const post of createdPosts) {
-    for (const user of createdUsers) {
-      if (user.id !== post.userId && Math.random() > 0.4) {
-        await prisma.like.create({
-          data: { userId: user.id, postId: post.id }
-        }).catch(() => {});
-        await prisma.post.update({
-          where: { id: post.id },
-          data: { likeCount: { increment: 1 } }
-        });
-        likeCount++;
-      }
-    }
-  }
-  console.log(`✅ ${likeCount} beğeni oluşturuldu`);
-
-  // Yorumlar
-  const sampleComments = [
-    'Harika bir eser! 👏',
-    'Çok etkileyici, tebrikler 🎉',
-    'Bu renk kullanımı mükemmel',
-    'Devamını sabırsızlıkla bekliyorum!',
-    'Paylaşım için teşekkürler ❤️',
-  ];
-
-  let commentCount = 0;
-  for (const post of createdPosts.slice(0, 4)) {
-    for (let i = 0; i < 3; i++) {
-      const user = createdUsers[i % createdUsers.length];
-      if (user.id !== post.userId) {
-        await prisma.comment.create({
+  
+  for (const user of createdUsers) {
+    const postCount = 3 + Math.floor(Math.random() * 3); 
+    
+    for (let i = 0; i < postCount; i++) {
+      const titles = postTitles[user.category];
+      const title = random(titles);
+      const description = random(descriptions);
+      const seed = Math.floor(Math.random() * 10000);
+      
+      try {
+        const post = await prisma.post.create({
           data: {
             userId: user.id,
-            postId: post.id,
-            content: sampleComments[commentCount % sampleComments.length],
-          }
+            category: user.category,
+            title,
+            description,
+            mediaUrls: [`https://picsum.photos/seed/${seed}/1080/1080`] as any,
+            thumbnailUrl: `https://picsum.photos/seed/${seed}/400/400`,
+            mediaType: 'image',
+            likeCount: Math.floor(Math.random() * 100),
+            commentCount: Math.floor(Math.random() * 20),
+          },
         });
-        await prisma.post.update({
-          where: { id: post.id },
-          data: { commentCount: { increment: 1 } }
-        });
-        commentCount++;
+        console.log(`  ✓ Gönderi: ${post.title}`);
+      } catch (error) {
+        console.error(`  ✗ Gönderi oluşturulamadı`, error);
       }
     }
   }
-  console.log(`✅ ${commentCount} yorum oluşturuldu`);
-
-  console.log('\n🎉 Seed tamamlandı!');
-  console.log('👤 Test kullanıcıları:');
-  for (const user of USERS) {
-    console.log(`   ${user.email} / Password123!`);
+  
+  console.log('🔗 Takip ilişkileri oluşturuluyor...');
+  for (const user of createdUsers) {
+    const othersToFollow = createdUsers
+      .filter((u) => u.id !== user.id)
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 2 + Math.floor(Math.random() * 2));
+    
+    for (const target of othersToFollow) {
+      try {
+        await prisma.follow.upsert({
+          where: {
+            followerId_followingId: {
+              followerId: user.id,
+              followingId: target.id,
+            },
+          },
+          update: {},
+          create: {
+            followerId: user.id,
+            followingId: target.id,
+          },
+        });
+      } catch (error) {
+      }
+    }
   }
+  
+  const userCount = await prisma.user.count();
+  const postCount = await prisma.post.count();
+  const followCount = await prisma.follow.count();
+  
+  console.log('');
+  console.log('═══════════════════════════════════════');
+  console.log('✅ SEED TAMAMLANDI');
+  console.log('═══════════════════════════════════════');
+  console.log(`👥 Kullanıcı: ${userCount}`);
+  console.log(`📸 Gönderi: ${postCount}`);
+  console.log(`🔗 Takip: ${followCount}`);
+  console.log('═══════════════════════════════════════');
+  console.log('');
 }
 
 main()
   .catch((e) => {
-    console.error('❌ Seed hatası:', e);
+    console.error(e);
     process.exit(1);
   })
   .finally(async () => {

@@ -1,112 +1,159 @@
-import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
-import { Readable } from 'stream';
-import logger from '../utils/logger';
-
-// Mock mode if Cloudinary is not configured
-const isCloudinaryConfigured = !!process.env.CLOUDINARY_CLOUD_NAME;
-
-if (!isCloudinaryConfigured) {
-  logger.warn('Cloudinary ayarları bulunamadı. Medya yükleme işlemleri MOCK modda çalışacak.');
+interface UploadResult {
+  url: string;
+  publicId: string;
+  format: string;
+  width?: number;
+  height?: number;
+  bytes: number;
+  thumbnailUrl?: string;
+  mediaType: 'image' | 'video';
 }
 
-export const uploadImage = async (file: Buffer, folder: string): Promise<UploadApiResponse> => {
-  if (!isCloudinaryConfigured) {
-    return mockUploadResult(folder, 'image', 'jpg', 1080, 720);
-  }
-
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder,
-        resource_type: 'image',
-        format: 'auto',
-        quality: 'auto',
-        width: 1080,
-        crop: 'limit',
-      },
-      (error, result) => {
-        if (error) return reject(error);
-        if (result) resolve(result);
-      }
-    );
-
-    const stream = Readable.from(file);
-    stream.pipe(uploadStream);
-  });
+const isCloudinaryConfigured = (): boolean => {
+  return !!(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET
+  );
 };
 
-export const uploadVideo = async (file: Buffer, folder: string): Promise<UploadApiResponse> => {
-  if (!isCloudinaryConfigured) {
-    return mockUploadResult(folder, 'video', 'mp4', 720, 1280);
-  }
-
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder,
-        resource_type: 'video',
-        format: 'mp4',
-        quality: 'auto',
-        height: 720,
-        crop: 'limit',
-      },
-      (error, result) => {
-        if (error) return reject(error);
-        if (result) resolve(result);
-      }
-    );
-
-    const stream = Readable.from(file);
-    stream.pipe(uploadStream);
-  });
-};
-
-export const deleteMedia = async (publicId: string, resourceType: 'image' | 'video' = 'image'): Promise<void> => {
-  if (!isCloudinaryConfigured) {
-    logger.info(`Mock delete: ${publicId}`);
-    return;
-  }
-
-  await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
-};
-
-export const generateThumbnail = (publicId: string): string => {
-  if (!isCloudinaryConfigured) {
-    return `https://via.placeholder.com/400x400.png?text=Mock+Thumbnail`;
+const mockUpload = async (
+  file: Express.Multer.File,
+  folder: string
+): Promise<UploadResult> => {
+  console.log('[MEDIA] Mock upload mode - using placeholder URLs');
+  
+  const timestamp = Date.now();
+  const randomSeed = Math.floor(Math.random() * 10000);
+  const isVideo = file.mimetype.startsWith('video/');
+  
+  if (isVideo) {
+    return {
+      url: `https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4`,
+      publicId: `mock_video_${timestamp}`,
+      format: 'mp4',
+      bytes: file.size,
+      thumbnailUrl: `https://picsum.photos/seed/${randomSeed}/800/600`,
+      mediaType: 'video',
+    };
   }
   
-  return cloudinary.url(publicId, {
-    resource_type: 'video',
-    start_offset: "1",
-    width: 400,
-    height: 400,
-    crop: 'fill',
-    format: 'jpg'
+  const artImages = [
+    `https://picsum.photos/seed/${randomSeed}/1080/1080`,
+    `https://picsum.photos/seed/${randomSeed + 1}/800/1200`,
+    `https://picsum.photos/seed/${randomSeed + 2}/1200/800`,
+  ];
+  
+  const imageUrl = artImages[Math.floor(Math.random() * artImages.length)];
+  
+  return {
+    url: imageUrl,
+    publicId: `mock_image_${timestamp}`,
+    format: 'jpg',
+    width: 1080,
+    height: 1080,
+    bytes: file.size,
+    thumbnailUrl: `https://picsum.photos/seed/${randomSeed}/400/400`,
+    mediaType: 'image',
+  };
+};
+
+const cloudinaryUpload = async (
+  file: Express.Multer.File,
+  folder: string
+): Promise<UploadResult> => {
+  const { v2: cloudinary } = await import('cloudinary');
+  
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+  });
+  
+  const isVideo = file.mimetype.startsWith('video/');
+  
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: `artbridge/${folder}`,
+        resource_type: isVideo ? 'video' : 'image',
+        transformation: isVideo
+          ? [{ quality: 'auto', fetch_format: 'mp4' }]
+          : [
+              { width: 1080, crop: 'limit' },
+              { quality: 'auto', fetch_format: 'auto' },
+            ],
+      },
+      (error, result) => {
+        if (error || !result) {
+          reject(error || new Error('Upload failed'));
+          return;
+        }
+        
+        resolve({
+          url: result.secure_url,
+          publicId: result.public_id,
+          format: result.format,
+          width: result.width,
+          height: result.height,
+          bytes: result.bytes,
+          thumbnailUrl: isVideo
+            ? cloudinary.url(result.public_id + '.jpg', {
+                resource_type: 'video',
+                transformation: [
+                  { width: 400, height: 400, crop: 'fill' },
+                  { start_offset: '1' },
+                ],
+              })
+            : cloudinary.url(result.public_id, {
+                transformation: [
+                  { width: 400, height: 400, crop: 'fill' },
+                  { quality: 'auto', fetch_format: 'auto' },
+                ],
+              }),
+          mediaType: isVideo ? 'video' : 'image',
+        });
+      }
+    );
+    
+    uploadStream.end(file.buffer);
   });
 };
 
-// Helper for Mock responses
-function mockUploadResult(folder: string, resourceType: "image" | "video" | "raw" | "auto", format: string, width: number, height: number): UploadApiResponse {
-  const publicId = `${folder}/mock_${Date.now()}`;
-  return {
-    public_id: publicId,
-    version: 1,
-    signature: 'mock_sig',
-    width,
-    height,
-    format,
-    resource_type: resourceType,
-    created_at: new Date().toISOString(),
-    tags: [],
-    pages: 1,
-    bytes: 100000,
-    type: 'upload',
-    etag: 'mockEtag',
-    placeholder: false,
-    url: `https://via.placeholder.com/${width}x${height}.${format}?text=Mock+${resourceType}`,
-    secure_url: `https://via.placeholder.com/${width}x${height}.${format}?text=Mock+${resourceType}`,
-    folder,
-    original_filename: 'mock_file',
-    api_key: 'mock_key'
-  } as any as UploadApiResponse;
-}
+export const uploadMedia = async (
+  file: Express.Multer.File,
+  folder: string = 'posts'
+): Promise<UploadResult> => {
+  if (isCloudinaryConfigured()) {
+    try {
+      return await cloudinaryUpload(file, folder);
+    } catch (error) {
+      console.error('[MEDIA] Cloudinary upload failed, falling back to mock:', error);
+      return mockUpload(file, folder);
+    }
+  }
+  
+  return mockUpload(file, folder);
+};
+
+export const deleteMedia = async (publicId: string): Promise<void> => {
+  if (!isCloudinaryConfigured() || publicId.startsWith('mock_')) {
+    console.log('[MEDIA] Skipping delete (mock or not configured)');
+    return;
+  }
+  
+  const { v2: cloudinary } = await import('cloudinary');
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+  });
+  
+  await cloudinary.uploader.destroy(publicId);
+};
+
+export default {
+  uploadMedia,
+  deleteMedia,
+  isCloudinaryConfigured,
+};
