@@ -9,7 +9,7 @@ import { initRankingJob } from './jobs/ranking.job';
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, async () => {
+app.listen(PORT as number, '0.0.0.0', async () => {
   logger.info(`Server is running on port ${PORT}`);
   
   try {
