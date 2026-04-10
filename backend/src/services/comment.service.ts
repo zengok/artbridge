@@ -1,4 +1,5 @@
 import prisma from '../config/database';
+import { notificationService } from './notification.service';
 
 export const commentService = {
   /**
@@ -58,6 +59,22 @@ export const commentService = {
         data: { commentCount: { increment: 1 } },
       }),
     ]);
+    
+    if (post.userId !== userId) {
+      const actor = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { displayName: true },
+      });
+      
+      await notificationService.create({
+        userId: post.userId,
+        actorId: userId,
+        type: 'COMMENT',
+        title: '💬 Yeni Yorum',
+        body: `${actor?.displayName} gönderine yorum yaptı`,
+        referenceId: postId,
+      });
+    }
     
     return comment;
   },

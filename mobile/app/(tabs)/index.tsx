@@ -8,12 +8,15 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, router } from 'expo-router';
 import { postService } from '../../services/post.service';
 import { Post } from '../../types';
 import PostCard from '../../components/PostCard';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { CommentSheet } from '../../components/CommentSheet';
+import PostCardSkeleton from '../../components/PostCardSkeleton';
+import EmptyState from '../../components/ui/EmptyState';
+import ErrorState from '../../components/ui/ErrorState';
 
 export default function FeedScreen() {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -22,6 +25,7 @@ export default function FeedScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   
   const commentSheetRef = useRef<BottomSheetModal>(null);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
@@ -43,8 +47,10 @@ export default function FeedScreen() {
       setPosts(result.data);
       setNextCursor(result.nextCursor);
       setHasMore(result.hasMore);
-    } catch (error) {
-      console.error('[FEED] Load error:', error);
+      setError(null);
+    } catch (err: any) {
+      console.error('[FEED] Load error:', err);
+      setError(err.message || 'Feed yüklenemedi');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -73,14 +79,20 @@ export default function FeedScreen() {
     }, [])
   );
   
+  if (error && posts.length === 0) {
+    return <ErrorState message={error} onRetry={() => { setError(null); loadFeed(); }} />;
+  }
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
           <Text style={styles.logo}>🎨 ArtBridge</Text>
         </View>
-        <View style={styles.centerContent}>
-          <ActivityIndicator size="large" color="#1A5276" />
+        <View style={{ padding: 16 }}>
+          <PostCardSkeleton />
+          <PostCardSkeleton />
+          <PostCardSkeleton />
         </View>
       </SafeAreaView>
     );
@@ -112,13 +124,13 @@ export default function FeedScreen() {
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyIcon}>🎨</Text>
-            <Text style={styles.emptyTitle}>Henüz gönderi yok</Text>
-            <Text style={styles.emptyText}>
-              İlk gönderini paylaş ve sanatını dünyayla buluştur!
-            </Text>
-          </View>
+          <EmptyState
+            icon="🎨"
+            title="Henüz gönderi yok"
+            message="İlk gönderini paylaş ve sanatını dünyayla buluştur!"
+            actionLabel="Gönderi Oluştur"
+            onAction={() => router.push('/(tabs)/create')}
+          />
         }
         ListFooterComponent={
           loadingMore ? (

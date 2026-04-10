@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as userService from '../services/user.service';
+import { userService } from '../services/user.service';
 
 export const useMyProfile = (enabled = true) => {
   return useQuery({

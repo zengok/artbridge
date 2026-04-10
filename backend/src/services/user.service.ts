@@ -1,4 +1,5 @@
 import prisma from '../config/database';
+import { notificationService } from './notification.service';
 
 export const userService = {
   /**
@@ -119,6 +120,20 @@ export const userService = {
     
     await prisma.follow.create({
       data: { followerId, followingId },
+    });
+    
+    const actor = await prisma.user.findUnique({
+      where: { id: followerId },
+      select: { displayName: true },
+    });
+    
+    await notificationService.create({
+      userId: followingId,
+      actorId: followerId,
+      type: 'FOLLOW',
+      title: '👤 Yeni Takipçi',
+      body: `${actor?.displayName} seni takip etmeye başladı`,
+      referenceId: followerId,
     });
     
     return { following: true };

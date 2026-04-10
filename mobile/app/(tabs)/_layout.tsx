@@ -41,6 +41,15 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="notifications"
+        options={{
+          title: 'Bildirimler',
+          tabBarIcon: ({ color }) => (
+            <Text style={{ fontSize: 22 }}>🔔</Text>
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="create"
         options={{
           title: 'Paylaş',

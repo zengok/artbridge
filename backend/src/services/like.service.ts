@@ -1,4 +1,5 @@
 import prisma from '../config/database';
+import { notificationService } from './notification.service';
 
 export const likeService = {
   /**
@@ -52,6 +53,23 @@ export const likeService = {
           select: { likeCount: true },
         }),
       ]);
+      
+      if (post.userId !== userId) {
+        // Aktör bilgisini al
+        const actor = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { displayName: true },
+        });
+        
+        await notificationService.create({
+          userId: post.userId,
+          actorId: userId,
+          type: 'LIKE',
+          title: '❤️ Yeni Beğeni',
+          body: `${actor?.displayName} gönderini beğendi`,
+          referenceId: postId,
+        });
+      }
       
       return {
         liked: true,

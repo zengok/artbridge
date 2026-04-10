@@ -1,15 +1,38 @@
-import { Router } from 'express';
-import * as notificationController from '../controllers/notification.controller';
+import { Router, Request, Response } from 'express';
+import { notificationService } from '../services/notification.service';
 import { authenticate } from '../middleware/auth.middleware';
 
 const router = Router();
 
-router.use(authenticate);
+router.get('/', authenticate, async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.userId;
+    const cursor = req.query.cursor as string | undefined;
+    const result = await notificationService.getUserNotifications(userId, cursor);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Bildirimler yüklenemedi' });
+  }
+});
 
-router.get('/', notificationController.getNotifications);
-router.get('/unread-count', notificationController.getUnreadCount);
-router.put('/read-all', notificationController.markAllAsRead); // Must be before /:id/read
-router.put('/:id/read', notificationController.markAsRead);
-router.delete('/:id', notificationController.deleteNotification);
+router.get('/unread-count', authenticate, async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.userId;
+    const count = await notificationService.getUnreadCount(userId);
+    res.json({ success: true, data: { count } });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Hata' });
+  }
+});
+
+router.put('/read-all', authenticate, async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.userId;
+    await notificationService.markAllAsRead(userId);
+    res.json({ success: true, message: 'Tüm bildirimler okundu' });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Hata' });
+  }
+});
 
 export default router;

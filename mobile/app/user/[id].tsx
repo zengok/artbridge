@@ -93,7 +93,7 @@ export default function UserProfileScreen() {
           {profile.bio && <Text style={styles.bio}>{profile.bio}</Text>}
           
           <View style={styles.categoriesContainer}>
-            {(profile.artCategories || []).map((cat) => (
+            {profile.artCategories.map((cat: any) => (
               <View key={cat} style={styles.categoryBadge}>
                 <Text style={styles.categoryBadgeText}>{cat}</Text>
               </View>

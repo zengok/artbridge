@@ -9,6 +9,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Sentry from '@sentry/react-native';
+import { StatusBar } from 'expo-status-bar';
+import Toast from 'react-native-toast-message';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import { useAuthStore } from '../store/authStore';
@@ -115,6 +117,7 @@ function RootLayoutNav() {
       <BottomSheetModalProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+            <StatusBar style="dark" backgroundColor="#FFFFFF" />
             <Stack>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
@@ -124,6 +127,7 @@ function RootLayoutNav() {
               <Stack.Screen name="legal/privacy" options={{ title: 'KVKK ve Gizlilik' }} />
               <Stack.Screen name="legal/terms" options={{ title: 'Kullanım Şartları' }} />
             </Stack>
+            <Toast />
           </ThemeProvider>
         </QueryClientProvider>
       </BottomSheetModalProvider>

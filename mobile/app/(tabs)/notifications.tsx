@@ -1,87 +1,91 @@
-import React from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
-import { useNotifications, useMarkAllAsRead, useMarkAsRead } from '../../hooks/useNotifications';
-import { Colors } from '../../constants/Colors';
-import { Ionicons } from '@expo/vector-icons';
-import { formatDistanceToNow } from 'date-fns';
-import { tr } from 'date-fns/locale';
+import { useState, useCallback } from 'react';
+import {
+  View, Text, FlatList, Image, TouchableOpacity, StyleSheet,
+  RefreshControl, ActivityIndicator,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { notificationService } from '../../services/notification.service';
+import { COLORS, SPACING, TYPOGRAPHY, RADIUS } from '../../constants/theme';
+import { formatRelativeTime } from '../../utils/time';
+import EmptyState from '../../components/ui/EmptyState';
 
 export default function NotificationsScreen() {
-  const router = useRouter();
-  const { data, fetchNextPage, hasNextPage, refetch, isFetchingNextPage, isLoading } = useNotifications();
-  const markAllAsReadMutation = useMarkAllAsRead();
-  const markAsReadMutation = useMarkAsRead();
-
-  const notifications = data?.pages.flatMap(page => page.data) || [];
-
-  const handlePress = (item: any) => {
-    if (!item.isRead) {
-      markAsReadMutation.mutate(item.id);
-    }
-    
-    // Naive navigation based on type
-    if (item.referenceId) {
-      // In a real app we would navigate to the exact post or user profile
-      // For now, we'll just log or route to a dummy /post/[id]
-      router.push(`/post/${item.referenceId}` as any);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  
+  const loadNotifications = async () => {
+    try {
+      const result = await notificationService.getNotifications();
+      setNotifications(result.data || []);
+    } catch (error) {
+      console.error('[NOTIFS]', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   };
-
-  const getIcon = (type: string) => {
-    switch (type) {
-      case 'LIKE': return <Ionicons name="heart" size={24} color={Colors.light.error} />;
-      case 'COMMENT': return <Ionicons name="chatbubble" size={24} color={Colors.light.primary} />;
-      case 'FOLLOW': return <Ionicons name="person-add" size={24} color={Colors.light.secondary} />;
-      case 'SHARE': return <Ionicons name="share-social" size={24} color="#27AE60" />;
-      case 'RANKING': return <Ionicons name="trophy" size={24} color="#F1C40F" />;
-      default: return <Ionicons name="notifications" size={24} color={Colors.light.textSecondary} />;
+  
+  useFocusEffect(useCallback(() => { loadNotifications(); }, []));
+  
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationService.markAllAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    } catch (error) {
+      console.error('[MARK READ]', error);
     }
   };
-
-  const renderItem = ({ item }: { item: any }) => (
-    <TouchableOpacity 
-      style={[styles.itemContainer, !item.isRead && styles.unreadContainer]}
-      onPress={() => handlePress(item)}
-    >
-      <View style={styles.iconContainer}>
-        {item.actor ? (
-          <Image source={{ uri: item.actor.avatarUrl || 'https://via.placeholder.com/50' }} style={styles.actorAvatar} />
-        ) : (
-          getIcon(item.type)
+  
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Bildirimler</Text>
+        {notifications.some((n) => !n.isRead) && (
+          <TouchableOpacity onPress={handleMarkAllRead}>
+            <Text style={styles.markAll}>Tümünü Oku</Text>
+          </TouchableOpacity>
         )}
       </View>
-      <View style={styles.contentContainer}>
-        <Text style={styles.title}>{item.title}</Text>
-        <Text style={styles.body}>{item.body}</Text>
-        <Text style={styles.time}>{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true, locale: tr })}</Text>
-      </View>
-      {!item.isRead && <View style={styles.unreadDot} />}
-    </TouchableOpacity>
-  );
-
-  return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Bildirimler</Text>
-        <TouchableOpacity onPress={() => markAllAsReadMutation.mutate()}>
-          <Text style={styles.markAllRead}>Tümünü Okundu İşaretle</Text>
-        </TouchableOpacity>
-      </View>
-
-      {isLoading ? (
-        <ActivityIndicator size="large" color={Colors.light.primary} style={{ marginTop: 50 }} />
+      
+      {loading ? (
+        <ActivityIndicator color={COLORS.primary} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={notifications}
-          keyExtractor={item => item.id}
-          renderItem={renderItem}
-          refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch} />}
-          onEndReached={() => hasNextPage && fetchNextPage()}
-          ListFooterComponent={isFetchingNextPage ? <ActivityIndicator style={{ margin: 20 }} /> : null}
-          ListEmptyComponent={<Text style={styles.emptyText}>Henüz bildiriminiz yok.</Text>}
+          keyExtractor={(item) => item.id}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => { setRefreshing(true); loadNotifications(); }}
+              tintColor={COLORS.primary}
+            />
+          }
+          contentContainerStyle={notifications.length === 0 && { flex: 1 }}
+          renderItem={({ item }) => (
+            <TouchableOpacity style={[styles.notifItem, !item.isRead && styles.unread]}>
+              <Image
+                source={{
+                  uri: item.actor?.avatarUrl || `https://i.pravatar.cc/150?u=${item.actorId}`,
+                }}
+                style={styles.avatar}
+              />
+              <View style={styles.content}>
+                <Text style={styles.notifTitle}>{item.title}</Text>
+                <Text style={styles.notifBody} numberOfLines={2}>{item.body}</Text>
+                <Text style={styles.time}>{formatRelativeTime(item.createdAt)}</Text>
+              </View>
+              {!item.isRead && <View style={styles.dot} />}
+            </TouchableOpacity>
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              icon="🔔"
+              title="Henüz bildirimin yok"
+              message="Beğeni, yorum ve takip bildirimlerin burada görünecek"
+            />
+          }
         />
       )}
     </SafeAreaView>
@@ -89,81 +93,29 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-  },
+  container: { flex: 1, backgroundColor: COLORS.background },
   header: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
+    padding: SPACING.lg,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.surface,
+    borderBottomColor: COLORS.border,
   },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: Colors.light.textPrimary,
-  },
-  markAllRead: {
-    color: Colors.light.primary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  itemContainer: {
+  title: { ...TYPOGRAPHY.h2 },
+  markAll: { color: COLORS.primary, fontWeight: '600', fontSize: 14 },
+  notifItem: {
     flexDirection: 'row',
-    padding: 16,
+    padding: SPACING.lg,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.surface,
+    borderBottomColor: COLORS.borderLight,
     alignItems: 'center',
   },
-  unreadContainer: {
-    backgroundColor: '#F0F8FF', // Soft blue tint for unread
-  },
-  iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Colors.light.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  actorAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-  },
-  contentContainer: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: Colors.light.textPrimary,
-    marginBottom: 4,
-  },
-  body: {
-    fontSize: 14,
-    color: Colors.light.textSecondary,
-    marginBottom: 6,
-  },
-  time: {
-    fontSize: 12,
-    color: Colors.light.textSecondary,
-  },
-  unreadDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.light.primary,
-    marginLeft: 10,
-  },
-  emptyText: {
-    textAlign: 'center',
-    marginTop: 50,
-    color: Colors.light.textSecondary,
-    fontSize: 16,
-  }
+  unread: { backgroundColor: COLORS.infoLight },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.borderLight },
+  content: { flex: 1, marginLeft: SPACING.md },
+  notifTitle: { ...TYPOGRAPHY.bodyBold, fontSize: 14 },
+  notifBody: { ...TYPOGRAPHY.caption, marginTop: 2 },
+  time: { ...TYPOGRAPHY.small, marginTop: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
 });

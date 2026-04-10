@@ -119,7 +119,7 @@ function PostCard({
           <Text style={styles.actionCount}>{likeCount}</Text>
         </TouchableOpacity>
         
-        <TouchableOpacity style={styles.actionButton} onPress={() => onComment?.(post.id as any)}>
+        <TouchableOpacity style={styles.actionButton} onPress={onComment}>
           <Text style={styles.actionIcon}>💬</Text>
           <Text style={styles.actionCount}>{post.commentCount}</Text>
         </TouchableOpacity>
