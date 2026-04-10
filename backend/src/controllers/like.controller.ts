@@ -1,28 +1,46 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response } from 'express';
 import { likeService } from '../services/like.service';
-import { sendResponse } from '../utils/response';
 
-export const toggleLike = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const userId = req.user!.userId;
-    const postId = req.params.postId as string;
-    
-    const result = await likeService.toggleLike(userId, postId);
-    return sendResponse(res, 200, true, result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const getPostLikers = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const postId = req.params.postId as string;
-    const cursor = req.query.cursor as string;
-    const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
-    
-    const result = await likeService.getPostLikers(postId, cursor, limit);
-    return sendResponse(res, 200, true, result);
-  } catch (error) {
-    next(error);
-  }
+export const likeController = {
+  // POST /api/v1/posts/:postId/like
+  async toggleLike(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.userId;
+      const { postId } = req.params;
+      
+      const result = await likeService.toggleLike(userId, postId);
+      
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (error: any) {
+      console.error('[TOGGLE LIKE ERROR]', error);
+      res.status(400).json({
+        success: false,
+        error: error.message || 'Beğeni işlemi başarısız',
+      });
+    }
+  },
+  
+  // GET /api/v1/posts/:postId/likers
+  async getPostLikers(req: Request, res: Response) {
+    try {
+      const { postId } = req.params;
+      const limit = parseInt(req.query.limit as string) || 30;
+      
+      const likers = await likeService.getPostLikers(postId, limit);
+      
+      res.json({
+        success: true,
+        data: { likers },
+      });
+    } catch (error) {
+      console.error('[GET LIKERS ERROR]', error);
+      res.status(500).json({
+        success: false,
+        error: 'Beğenenler yüklenemedi',
+      });
+    }
+  },
 };

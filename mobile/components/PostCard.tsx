@@ -1,4 +1,11 @@
 import { useState, memo } from 'react';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withSequence,
+} from 'react-native-reanimated';
+import { postService } from '../services/post.service';
 import {
   View,
   Text,
@@ -30,6 +37,38 @@ function PostCard({
   onUserPress,
 }: PostCardProps) {
   const [imageError, setImageError] = useState(false);
+  const [isLiked, setIsLiked] = useState(post.isLiked || false);
+  const [likeCount, setLikeCount] = useState(post.likeCount);
+  const scale = useSharedValue(1);
+  
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+  
+  const handleLike = async () => {
+    // Optimistic update
+    const newLiked = !isLiked;
+    setIsLiked(newLiked);
+    setLikeCount((prev) => (newLiked ? prev + 1 : prev - 1));
+    
+    // Animasyon
+    scale.value = withSequence(
+      withSpring(1.3, { damping: 3 }),
+      withSpring(1)
+    );
+    
+    // API çağrısı
+    try {
+      const result = await postService.toggleLike(post.id);
+      setIsLiked(result.liked);
+      setLikeCount(result.likeCount);
+    } catch (error) {
+      // Rollback
+      setIsLiked(!newLiked);
+      setLikeCount((prev) => (newLiked ? prev - 1 : prev + 1));
+      console.error('[LIKE ERROR]', error);
+    }
+  };
   
   const category = CATEGORIES.find((c) => c.value === post.category);
   const imageUrl = post.mediaUrls[0];
@@ -73,14 +112,14 @@ function PostCard({
       
       {/* Actions */}
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.actionButton} onPress={onLike}>
-          <Text style={[styles.actionIcon, post.isLiked && styles.likedIcon]}>
-            {post.isLiked ? '❤️' : '🤍'}
-          </Text>
-          <Text style={styles.actionCount}>{post.likeCount}</Text>
+        <TouchableOpacity style={styles.actionButton} onPress={handleLike}>
+          <Animated.Text style={[styles.actionIcon, animatedStyle]}>
+            {isLiked ? '❤️' : '🤍'}
+          </Animated.Text>
+          <Text style={styles.actionCount}>{likeCount}</Text>
         </TouchableOpacity>
         
-        <TouchableOpacity style={styles.actionButton} onPress={onComment}>
+        <TouchableOpacity style={styles.actionButton} onPress={() => onComment?.(post.id as any)}>
           <Text style={styles.actionIcon}>💬</Text>
           <Text style={styles.actionCount}>{post.commentCount}</Text>
         </TouchableOpacity>

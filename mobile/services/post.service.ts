@@ -75,6 +75,34 @@ export const postService = {
   async deletePost(id: string): Promise<void> {
     await api.delete(`/posts/${id}`);
   },
+
+  // Beğeni toggle
+  async toggleLike(postId: string): Promise<{ liked: boolean; likeCount: number }> {
+    const response = await api.post(`/posts/${postId}/like`);
+    return response.data.data;
+  },
+
+  // Yorum oluştur
+  async createComment(postId: string, content: string, parentId?: string): Promise<any> {
+    const response = await api.post(`/posts/${postId}/comments`, {
+      content,
+      parentId,
+    });
+    return response.data.data.comment;
+  },
+
+  // Yorumları getir
+  async getComments(postId: string, cursor?: string): Promise<any> {
+    const params = new URLSearchParams();
+    if (cursor) params.append('cursor', cursor);
+    const response = await api.get(`/posts/${postId}/comments?${params}`);
+    return response.data.data;
+  },
+
+  // Yorum sil
+  async deleteComment(commentId: string): Promise<void> {
+    await api.delete(`/posts/comments/${commentId}`);
+  },
   
   // Kullanıcının gönderileri
   async getUserPosts(

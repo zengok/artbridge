@@ -1,336 +1,161 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { useState, useEffect } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  Image, Alert, ActivityIndicator, ScrollView,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../constants/Colors';
-import { ART_CATEGORIES } from '../constants/categories';
-import { useMyProfile, useUpdateProfile } from '../hooks/useUser';
-import { uploadMedia } from '../services/post.service';
-import { useRouter } from 'expo-router';
-import { ArtCategory } from '../types';
+import { userService } from '../services/user.service';
+import { postService } from '../services/post.service';
+import { useAuthStore } from '../store/authStore';
 
 export default function EditProfileScreen() {
-  const router = useRouter();
-  const { data: profile, isLoading } = useMyProfile();
-  const updateProfileMutation = useUpdateProfile();
+  const { user } = useAuthStore();
+  const [displayName, setDisplayName] = useState(user?.displayName || '');
+  const [bio, setBio] = useState(user?.bio || '');
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
+  const [saving, setSaving] = useState(false);
   
-  const [displayName, setDisplayName] = useState('');
-  const [username, setUsername] = useState('');
-  const [bio, setBio] = useState('');
-  const [selectedCategories, setSelectedCategories] = useState<ArtCategory[]>([]);
-  const [avatarUri, setAvatarUri] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-
-  useEffect(() => {
-    if (profile) {
-      setDisplayName(profile.displayName || '');
-      setUsername(profile.username || '');
-      setBio(profile.bio || '');
-      setSelectedCategories(profile.artCategories || []);
+  const pickAvatar = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('İzin Gerekli', 'Galeri izni gerekiyor');
+      return;
     }
-  }, [profile]);
-
-  const toggleCategory = (cat: ArtCategory) => {
-    setSelectedCategories(prev => {
-      if (prev.includes(cat)) {
-        return prev.filter(c => c !== cat);
-      } else {
-        if (prev.length >= 3) {
-          Alert.alert('Uyarı', 'En fazla 3 kategori seçebilirsiniz');
-          return prev;
-        }
-        return [...prev, cat];
-      }
-    });
-  };
-
-  const pickImage = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
+    
+    const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.8,
+      quality: 0.7,
     });
-
-    if (!result.canceled) {
-      setAvatarUri(result.assets[0].uri);
+    
+    if (!result.canceled && result.assets[0]) {
+      try {
+        setSaving(true);
+        const uploaded = await postService.uploadMedia(result.assets[0].uri, 'image');
+        setAvatarUrl(uploaded.url);
+      } catch (error) {
+        Alert.alert('Hata', 'Fotoğraf yüklenemedi');
+      } finally {
+        setSaving(false);
+      }
     }
   };
-
+  
   const handleSave = async () => {
-    // Basic validation
-    if (displayName.length < 2) {
-      Alert.alert('Hata', 'Görünen isim en az 2 karakter olmalıdır');
+    if (!displayName.trim() || displayName.length < 2) {
+      Alert.alert('Hata', 'İsim en az 2 karakter olmalı');
       return;
     }
-    const usernameRegex = /^[a-zA-Z0-9_]{3,50}$/;
-    if (!usernameRegex.test(username)) {
-      Alert.alert('Hata', 'Kullanıcı adı 3-50 karakter olmalı ve sadece harf, rakam, alt çizgi içermelidir');
-      return;
-    }
-
+    
     try {
-      setIsUploading(true);
-      
-      let avatarUrl = profile?.avatarUrl;
-      
-      if (avatarUri) {
-        const res = await uploadMedia(avatarUri, 'image');
-        avatarUrl = res.url;
-        // In a real app we would call updateAvatar API specifically or send it with updateProfile
-      }
-
-      await updateProfileMutation.mutateAsync({
-        displayName,
-        username,
-        bio,
-        artCategories: selectedCategories,
-        avatarUrl // Backend expects this either via updateProfile or separately. We'll pass it if backend supports it.
+      setSaving(true);
+      await userService.updateProfile({
+        displayName: displayName.trim(),
+        bio: bio.trim() || undefined,
+        avatarUrl: avatarUrl || undefined,
       });
-
-      if (avatarUri) {
-         // Also call update avatar endpoint natively just in case
-         // await api.put('/users/me/avatar', { avatarUrl }); // Actually better to have user.service do this
-         // Mock: our backend handles it or we can add it to user.service later
-      }
-
-      Alert.alert('Başarılı', 'Profiliniz güncellendi');
-      router.back();
-    } catch (error) {
-      Alert.alert('Hata', 'Profil güncellenirken bir hata oluştu');
+      Alert.alert('Başarılı', 'Profilin güncellendi!', [
+        { text: 'Tamam', onPress: () => router.back() },
+      ]);
+    } catch (error: any) {
+      Alert.alert('Hata', error.response?.data?.error || 'Güncellenemedi');
     } finally {
-      setIsUploading(false);
+      setSaving(false);
     }
   };
-
-  if (isLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.light.primary} />
-      </View>
-    );
-  }
-
-  const hasChanges = 
-    displayName !== profile?.displayName ||
-    username !== profile?.username ||
-    bio !== profile?.bio ||
-    JSON.stringify(selectedCategories) !== JSON.stringify(profile?.artCategories) ||
-    avatarUri !== null;
-
+  
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerButton}>
-          <Text style={styles.headerCancelText}>İptal</Text>
+        <TouchableOpacity onPress={() => router.back()}>
+          <Text style={styles.backButton}>← Geri</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Profili Düzenle</Text>
-        <TouchableOpacity 
-          onPress={handleSave} 
-          disabled={!hasChanges || updateProfileMutation.isPending || isUploading}
-        >
-          {updateProfileMutation.isPending || isUploading ? (
-            <ActivityIndicator size="small" color={Colors.light.primary} />
-          ) : (
-            <Text style={[styles.headerSaveText, !hasChanges && styles.headerSaveTextDisabled]}>Kaydet</Text>
-          )}
+        <TouchableOpacity onPress={handleSave} disabled={saving}>
+          <Text style={[styles.saveButton, saving && { opacity: 0.5 }]}>
+            {saving ? '...' : 'Kaydet'}
+          </Text>
         </TouchableOpacity>
       </View>
-
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Avatar Section */}
-        <View style={styles.avatarSection}>
-          <Image 
-            source={{ uri: avatarUri || profile?.avatarUrl || 'https://via.placeholder.com/150' }} 
-            style={styles.avatar} 
+      
+      <ScrollView contentContainerStyle={styles.content}>
+        <TouchableOpacity style={styles.avatarContainer} onPress={pickAvatar}>
+          <Image
+            source={{ uri: avatarUrl || `https://i.pravatar.cc/300?u=${user?.id}` }}
+            style={styles.avatar}
           />
-          <TouchableOpacity onPress={pickImage}>
-            <Text style={styles.changeAvatarText}>Değiştir</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Form fields */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Görünen İsim</Text>
-          <TextInput
-            style={styles.input}
-            value={displayName}
-            onChangeText={setDisplayName}
-            placeholder="Görünen isminizi girin"
-            maxLength={100}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.label}>Kullanıcı Adı</Text>
-          <TextInput
-            style={styles.input}
-            value={username}
-            onChangeText={setUsername}
-            placeholder="Kullanıcı adı"
-            autoCapitalize="none"
-            maxLength={50}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <View style={styles.labelRow}>
-            <Text style={styles.label}>Biyografi</Text>
-            <Text style={styles.counterText}>{bio.length}/500</Text>
+          <View style={styles.avatarOverlay}>
+            <Text style={styles.avatarOverlayText}>Değiştir</Text>
           </View>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={bio}
-            onChangeText={setBio}
-            placeholder="Kendinizden bahsedin..."
-            multiline
-            numberOfLines={4}
-            maxLength={500}
-            textAlignVertical="top"
-          />
-        </View>
-
-        {/* Categories form */}
-        <View style={styles.section}>
-          <Text style={styles.label}>Sanat Dalları (En fazla 3)</Text>
-          <View style={styles.categoriesContainer}>
-            {ART_CATEGORIES.map((cat) => {
-              const isSelected = selectedCategories.includes(cat.id as ArtCategory);
-              return (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[
-                    styles.categoryChip,
-                    isSelected && styles.categoryChipSelected
-                  ]}
-                  onPress={() => toggleCategory(cat.id as ArtCategory)}
-                >
-                  <Text style={[
-                    styles.categoryChipText,
-                    isSelected && styles.categoryChipTextSelected
-                  ]}>
-                    {cat.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
+        </TouchableOpacity>
+        
+        <Text style={styles.label}>Görünen İsim</Text>
+        <TextInput
+          style={styles.input}
+          value={displayName}
+          onChangeText={setDisplayName}
+          placeholder="İsminizi girin"
+          maxLength={100}
+        />
+        
+        <Text style={styles.label}>Biyografi</Text>
+        <TextInput
+          style={[styles.input, styles.textArea]}
+          value={bio}
+          onChangeText={setBio}
+          placeholder="Kendinden bahset..."
+          multiline
+          maxLength={500}
+          textAlignVertical="top"
+        />
+        <Text style={styles.charCount}>{bio.length}/500</Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  backButton: { fontSize: 14, color: '#1A5276', fontWeight: '600' },
+  headerTitle: { fontSize: 16, fontWeight: '700', color: '#2C3E50' },
+  saveButton: { fontSize: 14, color: '#1A5276', fontWeight: '700' },
+  content: { padding: 24 },
+  avatarContainer: { alignSelf: 'center', marginBottom: 32, position: 'relative' },
+  avatar: { width: 120, height: 120, borderRadius: 60, backgroundColor: '#F0F0F0' },
+  avatarOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingVertical: 6,
+    borderBottomLeftRadius: 60,
+    borderBottomRightRadius: 60,
+    alignItems: 'center',
+  },
+  avatarOverlayText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  label: { fontSize: 14, fontWeight: '600', color: '#2C3E50', marginBottom: 8, marginTop: 16 },
+  input: {
+    backgroundColor: '#F8F9FA',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.surface,
+    fontSize: 15,
+    color: '#2C3E50',
   },
-  headerButton: {
-    padding: 4,
-  },
-  headerCancelText: {
-    fontSize: 16,
-    color: Colors.light.textPrimary,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: Colors.light.textPrimary,
-  },
-  headerSaveText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: Colors.light.primary,
-  },
-  headerSaveTextDisabled: {
-    color: Colors.light.textSecondary,
-  },
-  content: {
-    padding: 16,
-  },
-  avatarSection: {
-    alignItems: 'center',
-    marginBottom: 30,
-  },
-  avatar: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    marginBottom: 12,
-    backgroundColor: Colors.light.surface,
-  },
-  changeAvatarText: {
-    color: Colors.light.primary,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  section: {
-    marginBottom: 24,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.light.textSecondary,
-    marginBottom: 8,
-  },
-  counterText: {
-    fontSize: 12,
-    color: Colors.light.textSecondary,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.light.border || '#E5E7EB',
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 16,
-    color: Colors.light.textPrimary,
-  },
-  textArea: {
-    minHeight: 100,
-  },
-  categoriesContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  categoryChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: Colors.light.surface,
-    borderWidth: 1,
-    borderColor: Colors.light.surface,
-  },
-  categoryChipSelected: {
-    backgroundColor: Colors.light.primary,
-    borderColor: Colors.light.primary,
-  },
-  categoryChipText: {
-    color: Colors.light.textPrimary,
-    fontWeight: '500',
-  },
-  categoryChipTextSelected: {
-    color: '#FFF',
-  },
+  textArea: { minHeight: 100, paddingTop: 12 },
+  charCount: { fontSize: 11, color: '#95A5A6', textAlign: 'right', marginTop: 4 },
 });

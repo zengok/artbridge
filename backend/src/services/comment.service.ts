@@ -1,173 +1,141 @@
 import prisma from '../config/database';
-import { notificationService } from './notification.service';
 
 export const commentService = {
-  async createComment(userId: string, postId: string, content: string, parentId?: string) {
+  /**
+   * Yeni yorum oluştur
+   */
+  async createComment(
+    userId: string,
+    postId: string,
+    content: string,
+    parentId?: string
+  ) {
+    // Post var mı kontrol et
     const post = await prisma.post.findUnique({
-      where: { id: postId }
+      where: { id: postId, isActive: true },
     });
-
-    if (!post) throw new Error('Gönderi bulunamadı');
-
+    
+    if (!post) {
+      throw new Error('Gönderi bulunamadı');
+    }
+    
+    // Parent comment kontrolü (reply ise)
     if (parentId) {
-      const parentComment = await prisma.comment.findUnique({
-        where: { id: parentId }
+      const parent = await prisma.comment.findUnique({
+        where: { id: parentId },
       });
-      if (!parentComment || parentComment.postId !== postId) {
-        throw new Error('Geçersiz ebeveyn yorum');
+      
+      if (!parent || parent.postId !== postId) {
+        throw new Error('Geçersiz yanıt hedefi');
       }
     }
-
-    let createdComment: any = null;
-
-    await prisma.$transaction(async (tx) => {
-      createdComment = await tx.comment.create({
+    
+    // İçerik temizliği
+    const cleanContent = content.trim().substring(0, 1000);
+    
+    // Transaction: yorum oluştur + commentCount artır
+    const [comment] = await prisma.$transaction([
+      prisma.comment.create({
         data: {
           userId,
           postId,
-          content,
-          parentId
+          parentId,
+          content: cleanContent,
         },
         include: {
           user: {
-            select: { id: true, displayName: true, username: true, avatarUrl: true }
-          }
-        }
-      });
-
-      await tx.post.update({
+            select: {
+              id: true,
+              username: true,
+              displayName: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      }),
+      prisma.post.update({
         where: { id: postId },
-        data: { commentCount: { increment: 1 } }
-      });
-    });
-
-    const actor = createdComment.user;
-
-    // Send notifications
-    if (post.userId !== userId) {
-      await notificationService.createNotification({
-        userId: post.userId,
-        type: 'COMMENT',
-        title: '💬 Yeni Yorum',
-        body: `${actor.displayName} gönderinize yorum yaptı`,
-        referenceId: postId,
-        actorId: userId
-      });
-    }
-
-    if (parentId) {
-      const parentComment = await prisma.comment.findUnique({ where: { id: parentId } });
-      if (parentComment && parentComment.userId !== userId && parentComment.userId !== post.userId) {
-        await notificationService.createNotification({
-          userId: parentComment.userId,
-          type: 'REPLY',
-          title: '↩️ Yeni Yanıt',
-          body: `${actor.displayName} yorumunuza yanıt verdi`,
-          referenceId: postId,
-          actorId: userId
-        });
-      }
-    }
-
-    return createdComment;
+        data: { commentCount: { increment: 1 } },
+      }),
+    ]);
+    
+    return comment;
   },
-
+  
+  /**
+   * Bir gönderinin yorumlarını getir (üst düzey)
+   */
   async getPostComments(postId: string, cursor?: string, limit: number = 20) {
     const comments = await prisma.comment.findMany({
-      where: { postId, parentId: null, isActive: true },
+      where: {
+        postId,
+        parentId: null, // Sadece üst düzey yorumlar
+        isActive: true,
+      },
       take: limit + 1,
-      skip: cursor ? 1 : 0,
-      cursor: cursor ? { id: cursor } : undefined,
-      orderBy: { createdAt: 'asc' },
+      ...(cursor && {
+        cursor: { id: cursor },
+        skip: 1,
+      }),
+      orderBy: { createdAt: 'desc' },
       include: {
-        user: { select: { id: true, displayName: true, username: true, avatarUrl: true } },
-        _count: { select: { replies: { where: { isActive: true } } } },
-        replies: {
-          where: { isActive: true },
-          orderBy: { createdAt: 'asc' },
-          take: 3,
-          include: {
-            user: { select: { id: true, displayName: true, username: true, avatarUrl: true } }
-          }
-        }
-      }
+        user: {
+          select: {
+            id: true,
+            username: true,
+            displayName: true,
+            avatarUrl: true,
+          },
+        },
+        _count: {
+          select: { replies: true },
+        },
+      },
     });
-
-    let nextCursor: string | null = null;
-    let hasMore = false;
-
-    if (comments.length > limit) {
-      hasMore = true;
-      const nextItem = comments.pop();
-      nextCursor = nextItem!.id;
-    }
-
-    const formattedData = comments.map(c => ({
-      ...c,
-      replyCount: c._count.replies,
-      _count: undefined
-    }));
-
-    return { data: formattedData, nextCursor, hasMore };
+    
+    const hasMore = comments.length > limit;
+    const items = hasMore ? comments.slice(0, limit) : comments;
+    const nextCursor = hasMore ? items[items.length - 1].id : null;
+    
+    return {
+      data: items.map((c) => ({
+        ...c,
+        replyCount: c._count.replies,
+      })),
+      nextCursor,
+      hasMore,
+    };
   },
-
-  async getCommentReplies(commentId: string, cursor?: string, limit: number = 20) {
-    const replies = await prisma.comment.findMany({
-      where: { parentId: commentId, isActive: true },
-      take: limit + 1,
-      skip: cursor ? 1 : 0,
-      cursor: cursor ? { id: cursor } : undefined,
-      orderBy: { createdAt: 'asc' },
-      include: {
-        user: { select: { id: true, displayName: true, username: true, avatarUrl: true } }
-      }
-    });
-
-    let nextCursor: string | null = null;
-    let hasMore = false;
-
-    if (replies.length > limit) {
-      hasMore = true;
-      const nextItem = replies.pop();
-      nextCursor = nextItem!.id;
-    }
-
-    return { data: replies, nextCursor, hasMore };
-  },
-
+  
+  /**
+   * Yorum sil (soft delete)
+   */
   async deleteComment(commentId: string, userId: string) {
     const comment = await prisma.comment.findUnique({
       where: { id: commentId },
     });
-
-    if (!comment || comment.userId !== userId) {
-      throw new Error('Yorum bulunamadı veya yetkiniz yok');
+    
+    if (!comment) {
+      throw new Error('Yorum bulunamadı');
     }
-
-    await prisma.$transaction(async (tx) => {
-      // Soft delete the comment itself
-      await tx.comment.update({
+    
+    if (comment.userId !== userId) {
+      throw new Error('Bu yorumu silme yetkiniz yok');
+    }
+    
+    await prisma.$transaction([
+      prisma.comment.update({
         where: { id: commentId },
-        data: { isActive: false }
-      });
-
-      // Soft delete all replies if it's a parent comment
-      if (!comment.parentId) {
-        await tx.comment.updateMany({
-          where: { parentId: commentId },
-          data: { isActive: false }
-        });
-      }
-
-      // Recalculate post comment count
-      const activeCommentsCount = await tx.comment.count({
-        where: { postId: comment.postId, isActive: true }
-      });
-
-      await tx.post.update({
+        data: { isActive: false },
+      }),
+      prisma.post.update({
         where: { id: comment.postId },
-        data: { commentCount: activeCommentsCount }
-      });
-    });
-  }
+        data: { commentCount: { decrement: 1 } },
+      }),
+    ]);
+    
+    return { success: true };
+  },
 };
+
+export default commentService;

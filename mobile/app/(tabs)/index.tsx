@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import { useFocusEffect } from 'expo-router';
 import { postService } from '../../services/post.service';
 import { Post } from '../../types';
 import PostCard from '../../components/PostCard';
+import { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { CommentSheet } from '../../components/CommentSheet';
 
 export default function FeedScreen() {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -20,6 +22,14 @@ export default function FeedScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
+  
+  const commentSheetRef = useRef<BottomSheetModal>(null);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+
+  const handleOpenComments = (postId: string) => {
+    setSelectedPostId(postId);
+    commentSheetRef.current?.present();
+  };
   
   const loadFeed = async (refresh = false) => {
     try {
@@ -85,7 +95,7 @@ export default function FeedScreen() {
       <FlatList
         data={posts}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <PostCard post={item} />}
+        renderItem={({ item }) => <PostCard post={item} onComment={() => handleOpenComments(item.id)} />}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
@@ -117,6 +127,12 @@ export default function FeedScreen() {
             </View>
           ) : null
         }
+      />
+      
+      <CommentSheet
+        ref={commentSheetRef}
+        postId={selectedPostId}
+        onCommentAdded={() => loadFeed(true)}
       />
     </SafeAreaView>
   );

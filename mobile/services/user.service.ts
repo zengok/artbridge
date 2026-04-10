@@ -1,30 +1,35 @@
 import api from './api';
-import { PaginatedResponse, Post, UserProfile } from '../types';
 
-export const getMyProfile = async (): Promise<UserProfile> => {
-  const response = await api.get('/users/me');
-  return response.data.data;
-};
-
-export const getUserProfile = async (id: string): Promise<UserProfile> => {
-  const response = await api.get(`/users/${id}`);
-  return response.data.data;
-};
-
-export const updateProfile = async (data: any): Promise<UserProfile> => {
-  const response = await api.put('/users/me', data);
-  return response.data.data;
-};
-
-export const followUser = async (id: string): Promise<void> => {
-  await api.post(`/users/${id}/follow`);
-};
-
-export const unfollowUser = async (id: string): Promise<void> => {
-  await api.delete(`/users/${id}/follow`);
-};
-
-export const getUserPosts = async (id: string, cursor?: string): Promise<PaginatedResponse<Post>> => {
-  const response = await api.get(`/users/${id}/posts`, { params: { cursor } });
-  return response.data.data;
+export const userService = {
+  async getMyProfile() {
+    const response = await api.get('/users/me');
+    return response.data.data.user;
+  },
+  
+  async getUserProfile(userId: string) {
+    const response = await api.get(`/users/${userId}`);
+    return response.data.data.user;
+  },
+  
+  async updateProfile(data: { displayName?: string; bio?: string; avatarUrl?: string }) {
+    const response = await api.put('/users/me', data);
+    return response.data.data.user;
+  },
+  
+  async followUser(userId: string) {
+    const response = await api.post(`/users/${userId}/follow`);
+    return response.data.data;
+  },
+  
+  async unfollowUser(userId: string) {
+    const response = await api.delete(`/users/${userId}/follow`);
+    return response.data.data;
+  },
+  
+  async getUserPosts(userId: string, cursor?: string) {
+    const params = new URLSearchParams();
+    if (cursor) params.append('cursor', cursor);
+    const response = await api.get(`/users/${userId}/posts?${params}`);
+    return response.data.data;
+  },
 };
