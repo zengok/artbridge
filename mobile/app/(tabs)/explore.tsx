@@ -11,7 +11,8 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { postService } from '../../services/post.service';
 import { Post, CATEGORIES, ArtCategory } from '../../types';
 
@@ -45,6 +46,12 @@ export default function ExploreScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Keşfet</Text>
+        <TouchableOpacity
+          style={styles.searchButton}
+          onPress={() => router.push('/search')}
+        >
+          <Ionicons name="search" size={22} color="#2C3E50" />
+        </TouchableOpacity>
       </View>
       
       {/* Kategori Filtreleri */}
@@ -135,6 +142,9 @@ export default function ExploreScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8F9FA' },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
@@ -142,6 +152,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E5E7EB',
   },
   headerTitle: { fontSize: 24, fontWeight: '700', color: '#2C3E50' },
+  searchButton: { padding: 6 },
   filtersScroll: {
     maxHeight: 60,
     backgroundColor: '#FFFFFF',

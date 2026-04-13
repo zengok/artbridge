@@ -146,8 +146,83 @@ export const userService = {
     await prisma.follow.deleteMany({
       where: { followerId, followingId },
     });
-    
+
     return { following: false };
+  },
+
+  /**
+   * Kullanıcı ara (username veya displayName ile)
+   */
+  async searchUsers(
+    query: string,
+    currentUserId?: string,
+    limit: number = 20,
+    cursor?: string
+  ) {
+    const trimmed = query.trim();
+    if (!trimmed || trimmed.length < 2) {
+      return { data: [], nextCursor: null, hasMore: false };
+    }
+
+    const users = await prisma.user.findMany({
+      where: {
+        isActive: true,
+        OR: [
+          { username: { contains: trimmed, mode: 'insensitive' } },
+          { displayName: { contains: trimmed, mode: 'insensitive' } },
+        ],
+      },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        avatarUrl: true,
+        isVerified: true,
+        bio: true,
+        _count: {
+          select: {
+            followers: true,
+            posts: { where: { isActive: true } },
+          },
+        },
+      },
+      take: limit + 1,
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      orderBy: [
+        { followers: { _count: 'desc' } },
+        { username: 'asc' },
+      ],
+    });
+
+    const hasMore = users.length > limit;
+    const items = hasMore ? users.slice(0, limit) : users;
+    const nextCursor = hasMore ? items[items.length - 1].id : null;
+
+    // Takip durumlarını batch olarak kontrol et
+    let followingSet = new Set<string>();
+    if (currentUserId) {
+      const userIds = items.map((u) => u.id).filter((id) => id !== currentUserId);
+      const follows = await prisma.follow.findMany({
+        where: { followerId: currentUserId, followingId: { in: userIds } },
+        select: { followingId: true },
+      });
+      followingSet = new Set(follows.map((f) => f.followingId));
+    }
+
+    const data = items.map((user) => ({
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
+      isVerified: user.isVerified,
+      bio: user.bio,
+      followerCount: user._count.followers,
+      postCount: user._count.posts,
+      isFollowing: followingSet.has(user.id),
+      isOwnProfile: currentUserId === user.id,
+    }));
+
+    return { data, nextCursor, hasMore };
   },
 };
 

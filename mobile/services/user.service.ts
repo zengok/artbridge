@@ -32,4 +32,17 @@ export const userService = {
     const response = await api.get(`/users/${userId}/posts?${params}`);
     return response.data.data;
   },
+
+  async searchUsers(
+    query: string,
+    cursor?: string,
+    limit: number = 20
+  ): Promise<{ data: any[]; nextCursor: string | null; hasMore: boolean }> {
+    const params = new URLSearchParams();
+    params.append('q', query);
+    if (cursor) params.append('cursor', cursor);
+    params.append('limit', limit.toString());
+    const response = await api.get(`/users/search?${params}`);
+    return response.data.data;
+  },
 };

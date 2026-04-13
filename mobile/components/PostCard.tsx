@@ -16,6 +16,8 @@ import {
 } from 'react-native';
 import { Post, CATEGORIES } from '../types';
 import { formatRelativeTime } from '../utils/time';
+import VideoPlayer from './VideoPlayer';
+import { ResizeMode } from 'expo-av';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -71,8 +73,9 @@ function PostCard({
   };
   
   const category = CATEGORIES.find((c) => c.value === post.category);
-  const imageUrl = post.mediaUrls[0];
-  
+  const mediaUrl = post.mediaUrls[0];
+  const isVideo = post.mediaType === 'video';
+
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -93,22 +96,32 @@ function PostCard({
           </Text>
         </View>
       </TouchableOpacity>
-      
+
       {/* Media */}
-      <TouchableOpacity activeOpacity={0.95} onPress={onPress}>
-        {imageError ? (
-          <View style={styles.mediaError}>
-            <Text style={styles.mediaErrorText}>Görsel yüklenemedi</Text>
-          </View>
-        ) : (
-          <Image
-            source={{ uri: imageUrl }}
-            style={styles.media}
-            onError={() => setImageError(true)}
-            resizeMode="cover"
-          />
-        )}
-      </TouchableOpacity>
+      {isVideo ? (
+        <VideoPlayer
+          uri={mediaUrl}
+          thumbnailUri={post.thumbnailUrl}
+          style={styles.media}
+          resizeMode={ResizeMode.COVER}
+          showControls
+        />
+      ) : (
+        <TouchableOpacity activeOpacity={0.95} onPress={onPress}>
+          {imageError ? (
+            <View style={styles.mediaError}>
+              <Text style={styles.mediaErrorText}>Görsel yüklenemedi</Text>
+            </View>
+          ) : (
+            <Image
+              source={{ uri: mediaUrl }}
+              style={styles.media}
+              onError={() => setImageError(true)}
+              resizeMode="cover"
+            />
+          )}
+        </TouchableOpacity>
+      )}
       
       {/* Actions */}
       <View style={styles.actions}>

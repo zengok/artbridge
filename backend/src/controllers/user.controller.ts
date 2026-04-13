@@ -75,4 +75,26 @@ export const userController = {
       res.status(400).json({ success: false, error: error.message });
     }
   },
+
+  async searchUsers(req: Request, res: Response) {
+    try {
+      const q = (req.query.q as string) || '';
+      const limit = Math.min(parseInt(String(req.query.limit)) || 20, 50);
+      const cursor = req.query.cursor as string | undefined;
+      const currentUserId = (req as any).user?.userId;
+
+      if (!q || q.trim().length < 2) {
+        return res.status(400).json({
+          success: false,
+          error: 'Arama terimi en az 2 karakter olmalıdır',
+        });
+      }
+
+      const result = await userService.searchUsers(q, currentUserId, limit, cursor);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      console.error('[SEARCH USERS ERROR]', error);
+      res.status(500).json({ success: false, error: 'Arama sırasında hata oluştu' });
+    }
+  },
 };
