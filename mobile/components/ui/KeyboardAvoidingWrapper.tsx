@@ -6,7 +6,7 @@ import {
   StyleSheet,
   ViewStyle,
 } from 'react-native'
-import { colors } from '../../constants/colors'
+import { COLORS, SPACE } from '../../constants/theme'
 
 interface KeyboardAvoidingWrapperProps {
   children: ReactNode
@@ -23,6 +23,7 @@ export default function KeyboardAvoidingWrapper({
     <KeyboardAvoidingView
       style={[styles.flex, style]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 24}
     >
       <ScrollView
         contentContainerStyle={[styles.content, contentContainerStyle]}
@@ -37,6 +38,6 @@ export default function KeyboardAvoidingWrapper({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  content: { flexGrow: 1, padding: 24 },
+  flex: { flex: 1, backgroundColor: COLORS.bg },
+  content: { flexGrow: 1, padding: SPACE.xl },
 })

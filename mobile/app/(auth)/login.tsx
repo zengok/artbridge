@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, StatusBar, TextStyle } from 'react-native'
+import { View, Text, TouchableOpacity, StyleSheet, StatusBar } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuthStore } from '../../store/authStore'
@@ -9,9 +9,7 @@ import AppInput from '../../components/ui/AppInput'
 import SocialButton from '../../components/ui/SocialButton'
 import AuthHeader from '../../components/ui/AuthHeader'
 import KeyboardAvoidingWrapper from '../../components/ui/KeyboardAvoidingWrapper'
-import { colors } from '../../constants/colors'
-import { typography } from '../../constants/typography'
-import { spacing } from '../../constants/spacing'
+import { COLORS, FONT, WEIGHT, SPACE, RADIUS } from '../../constants/theme'
 
 interface FormErrors { email?: string; password?: string }
 
@@ -26,7 +24,7 @@ function validate(email: string, password: string): FormErrors {
 function extractMessage(err: unknown): string {
   if (err && typeof err === 'object' && 'response' in err) {
     const e = err as { response?: { data?: { message?: string } } }
-    return e.response?.data?.message ?? e.response?.data?.error ?? 'Giriş yapılamadı'
+    return e.response?.data?.message ?? (e.response?.data as any)?.error ?? 'Giriş yapılamadı'
   }
   return 'Giriş yapılamadı'
 }
@@ -54,7 +52,7 @@ export default function Login() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
       <KeyboardAvoidingWrapper>
         <AuthHeader title="Tekrar Hoşgeldin 👋" subtitle="Hesabına giriş yap" showBack={false} />
 
@@ -119,13 +117,18 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  forgotLink: { alignSelf: 'flex-end', marginBottom: spacing.lg },
-  forgotText: { color: colors.primary, fontSize: 14, fontWeight: '500' },
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.lg, gap: spacing.md },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  dividerText: { ...(typography.body2 as TextStyle), color: colors.textMuted },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xl },
-  footerText: { ...(typography.body2 as TextStyle), color: colors.textSecondary },
-  footerLink: { ...(typography.body2 as TextStyle), color: colors.primary, fontWeight: '600' },
+  safe: { flex: 1, backgroundColor: COLORS.bg },
+  forgotLink: { alignSelf: 'flex-end', marginBottom: SPACE.lg },
+  forgotText: { color: COLORS.accent, fontSize: FONT.sm, fontWeight: WEIGHT.medium },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: SPACE.lg,
+    gap: SPACE.md,
+  },
+  dividerLine: { flex: 1, height: 1, backgroundColor: COLORS.border },
+  dividerText: { fontSize: FONT.sm, color: COLORS.textMuted },
+  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: SPACE.xl },
+  footerText: { fontSize: FONT.sm, color: COLORS.textSecondary },
+  footerLink: { fontSize: FONT.sm, color: COLORS.accent, fontWeight: WEIGHT.semibold },
 })

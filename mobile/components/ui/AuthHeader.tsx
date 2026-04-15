@@ -1,10 +1,8 @@
 import React from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, TextStyle } from 'react-native'
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
-import { colors } from '../../constants/colors'
-import { typography } from '../../constants/typography'
-import { spacing } from '../../constants/spacing'
+import { COLORS, FONT, WEIGHT, SPACE } from '../../constants/theme'
 
 interface AuthHeaderProps {
   title: string
@@ -34,7 +32,7 @@ export default function AuthHeader({ title, subtitle, showBack = true, onBack }:
           accessibilityRole="button"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+          <Ionicons name="chevron-back" size={24} color={COLORS.textPrimary} />
         </TouchableOpacity>
       )}
       <Text style={styles.title}>{title}</Text>
@@ -44,12 +42,17 @@ export default function AuthHeader({ title, subtitle, showBack = true, onBack }:
 }
 
 const styles = StyleSheet.create({
-  container: { marginBottom: spacing.lg },
-  backButton: { marginBottom: spacing.md, alignSelf: 'flex-start' },
-  title: { ...(typography.h2 as TextStyle), color: colors.textPrimary },
+  container: { marginBottom: SPACE.lg },
+  backButton: { marginBottom: SPACE.md, alignSelf: 'flex-start' },
+  title: {
+    fontSize: FONT.xxxl,
+    fontWeight: WEIGHT.heavy,
+    color: COLORS.textPrimary,
+    lineHeight: 38,
+  },
   subtitle: {
-    ...(typography.body1 as TextStyle),
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
+    fontSize: FONT.md,
+    color: COLORS.textSecondary,
+    marginTop: SPACE.xs,
   },
 })

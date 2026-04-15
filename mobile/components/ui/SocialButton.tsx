@@ -1,7 +1,6 @@
 import React from 'react'
 import { TouchableOpacity, Text, StyleSheet, View } from 'react-native'
-import { colors } from '../../constants/colors'
-import { spacing } from '../../constants/spacing'
+import { COLORS, FONT, WEIGHT, SPACE, RADIUS } from '../../constants/theme'
 
 interface SocialButtonProps {
   onPress: () => void
@@ -18,7 +17,7 @@ export default function SocialButton({ onPress, loading = false }: SocialButtonP
       accessibilityLabel="Google ile devam et"
       style={styles.button}
     >
-      {/* Google "G" logo — drawn with text since no asset needed */}
+      {/* Google "G" logo */}
       <View style={styles.logo}>
         <Text style={styles.logoText}>G</Text>
       </View>
@@ -32,36 +31,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: COLORS.bgCard,
     borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: 12,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
     paddingVertical: 13,
-    paddingHorizontal: spacing.lg,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingHorizontal: SPACE.lg,
   },
   logo: {
     width: 24,
     height: 24,
-    borderRadius: 12,
+    borderRadius: RADIUS.full,
     backgroundColor: '#4285F4',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.sm,
+    marginRight: SPACE.sm,
   },
   logoText: {
-    color: colors.white,
-    fontSize: 14,
-    fontWeight: '700',
+    color: COLORS.textOnAccent,
+    fontSize: FONT.sm,
+    fontWeight: WEIGHT.bold,
     lineHeight: 18,
   },
   label: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.textPrimary,
+    fontSize: FONT.md,
+    fontWeight: WEIGHT.semibold,
+    color: COLORS.textPrimary,
   },
 })

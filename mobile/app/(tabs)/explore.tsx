@@ -147,6 +147,10 @@ export default function ExploreScreen() {
           columnWrapperStyle={styles.row}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          removeClippedSubviews
+          maxToRenderPerBatch={5}
+          initialNumToRender={6}
+          windowSize={8}
           renderItem={({ item }) => (
             <TouchableOpacity
               style={styles.gridItem}

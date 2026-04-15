@@ -6,12 +6,9 @@ import {
   TouchableOpacity,
   StyleSheet,
   KeyboardTypeOptions,
-  TextStyle,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { colors } from '../../constants/colors'
-import { typography } from '../../constants/typography'
-import { spacing } from '../../constants/spacing'
+import { COLORS, FONT, WEIGHT, RADIUS, SPACE } from '../../constants/theme'
 
 interface AppInputProps {
   label: string
@@ -53,7 +50,7 @@ export default function AppInput({
   const [showPassword, setShowPassword] = useState(false)
 
   const isSecure = secureTextEntry && !showPassword
-  const borderColor = error ? colors.error : focused ? colors.primary : colors.border
+  const borderColor = error ? COLORS.error : focused ? COLORS.accent : COLORS.border
 
   return (
     <View style={styles.wrapper}>
@@ -64,7 +61,7 @@ export default function AppInput({
           ref={inputRef}
           style={[styles.input, leftIcon ? styles.inputWithLeft : null]}
           placeholder={placeholder}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={COLORS.textMuted}
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={isSecure}
@@ -87,7 +84,7 @@ export default function AppInput({
             <Ionicons
               name={showPassword ? 'eye-off-outline' : 'eye-outline'}
               size={20}
-              color={colors.textSecondary}
+              color={COLORS.textSecondary}
             />
           </TouchableOpacity>
         ) : rightIcon ? (
@@ -100,35 +97,35 @@ export default function AppInput({
 }
 
 const styles = StyleSheet.create({
-  wrapper: { marginBottom: spacing.md },
+  wrapper: { marginBottom: SPACE.md },
   label: {
-    ...(typography.body2 as TextStyle),
-    fontWeight: '500',
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
+    fontSize: FONT.sm,
+    fontWeight: WEIGHT.medium,
+    color: COLORS.textSecondary,
+    marginBottom: SPACE.xs,
   },
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    backgroundColor: COLORS.bgInput,
     borderWidth: 1.5,
-    borderRadius: 12,
+    borderRadius: RADIUS.sm,
     minHeight: 52,
   },
-  disabled: { opacity: 0.6, backgroundColor: colors.background },
+  disabled: { opacity: 0.5 },
   input: {
     flex: 1,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: SPACE.md,
     paddingVertical: 14,
-    fontSize: 15,
-    color: colors.textPrimary,
+    fontSize: FONT.md,
+    color: COLORS.textPrimary,
   },
-  inputWithLeft: { paddingLeft: spacing.sm },
-  leftIcon: { paddingLeft: spacing.md },
-  rightIcon: { paddingRight: spacing.md },
+  inputWithLeft: { paddingLeft: SPACE.sm },
+  leftIcon: { paddingLeft: SPACE.md },
+  rightIcon: { paddingRight: SPACE.md },
   error: {
-    ...(typography.caption as TextStyle),
-    color: colors.error,
-    marginTop: spacing.xs,
+    fontSize: FONT.xs,
+    color: COLORS.error,
+    marginTop: SPACE.xs,
   },
 })

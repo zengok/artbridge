@@ -7,9 +7,7 @@ import {
   ViewStyle,
   TextStyle,
 } from 'react-native'
-import { colors } from '../../constants/colors'
-import { typography } from '../../constants/typography'
-import { spacing } from '../../constants/spacing'
+import { COLORS, FONT, WEIGHT, SPACE, RADIUS } from '../../constants/theme'
 
 type Variant = 'primary' | 'secondary' | 'outline' | 'ghost'
 type Size = 'sm' | 'md' | 'lg'
@@ -26,29 +24,42 @@ interface AppButtonProps {
   accessibilityLabel?: string
 }
 
-const variantStyles: Record<Variant, { container: ViewStyle; text: TextStyle }> = {
+const variantStyles: Record<Variant, { container: ViewStyle; text: TextStyle; indicatorColor: string }> = {
   primary: {
-    container: { backgroundColor: colors.accent, borderWidth: 0 },
-    text: { color: colors.white },
+    container: { backgroundColor: COLORS.accent, borderWidth: 0 },
+    text: { color: COLORS.textOnAccent },
+    indicatorColor: COLORS.textOnAccent,
   },
   secondary: {
-    container: { backgroundColor: colors.primary, borderWidth: 0 },
-    text: { color: colors.white },
+    container: { backgroundColor: COLORS.bgCard, borderWidth: 1.5, borderColor: COLORS.border },
+    text: { color: COLORS.textPrimary },
+    indicatorColor: COLORS.textPrimary,
   },
   outline: {
-    container: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.primary },
-    text: { color: colors.primary },
+    container: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: COLORS.accent },
+    text: { color: COLORS.accent },
+    indicatorColor: COLORS.accent,
   },
   ghost: {
     container: { backgroundColor: 'transparent', borderWidth: 0 },
-    text: { color: colors.primary },
+    text: { color: COLORS.accent },
+    indicatorColor: COLORS.accent,
   },
 }
 
 const sizeStyles: Record<Size, { container: ViewStyle; text: TextStyle }> = {
-  sm: { container: { paddingVertical: spacing.xs + 2, paddingHorizontal: spacing.md }, text: { fontSize: 14 } },
-  md: { container: { paddingVertical: 14, paddingHorizontal: spacing.lg }, text: { fontSize: 16 } },
-  lg: { container: { paddingVertical: 16, paddingHorizontal: spacing.xl }, text: { fontSize: 17 } },
+  sm: {
+    container: { paddingVertical: SPACE.xs + 2, paddingHorizontal: SPACE.md },
+    text: { fontSize: FONT.sm },
+  },
+  md: {
+    container: { paddingVertical: 14, paddingHorizontal: SPACE.lg },
+    text: { fontSize: FONT.md },
+  },
+  lg: {
+    container: { paddingVertical: 16, paddingHorizontal: SPACE.xl },
+    text: { fontSize: FONT.md + 2 },
+  },
 }
 
 export default function AppButton({
@@ -63,6 +74,7 @@ export default function AppButton({
   accessibilityLabel,
 }: AppButtonProps) {
   const isDisabled = disabled || loading
+  const vStyle = variantStyles[variant]
 
   return (
     <TouchableOpacity
@@ -74,24 +86,21 @@ export default function AppButton({
       accessibilityState={{ busy: loading, disabled: isDisabled }}
       style={[
         styles.base,
-        variantStyles[variant].container,
+        vStyle.container,
         sizeStyles[size].container,
         fullWidth && styles.fullWidth,
         isDisabled && styles.disabled,
       ]}
     >
       {loading ? (
-        <ActivityIndicator
-          color={variant === 'outline' || variant === 'ghost' ? colors.primary : colors.white}
-          size="small"
-        />
+        <ActivityIndicator color={vStyle.indicatorColor} size="small" />
       ) : (
         <>
           {leftIcon}
           <Text
             style={[
               styles.text,
-              variantStyles[variant].text,
+              vStyle.text,
               sizeStyles[size].text,
               leftIcon ? styles.textWithIcon : null,
             ]}
@@ -109,13 +118,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
+    borderRadius: RADIUS.sm,
   },
   fullWidth: { width: '100%' },
   disabled: { opacity: 0.5 },
   text: {
-    ...(typography.button as TextStyle),
-    fontWeight: '600',
+    fontWeight: WEIGHT.semibold,
   },
-  textWithIcon: { marginLeft: spacing.sm },
+  textWithIcon: { marginLeft: SPACE.sm },
 })

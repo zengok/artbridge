@@ -5,10 +5,10 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Image,
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { BottomSheetModal, BottomSheetFlatList, BottomSheetBackdrop } from '@gorhom/bottom-sheet';
 import { postService } from '../services/post.service';
 import { useAuthStore } from '../store/authStore';
@@ -110,6 +110,8 @@ export const CommentSheet = forwardRef<BottomSheetModal, CommentSheetProps>(
             <BottomSheetFlatList
               data={comments}
               keyExtractor={(item) => item.id}
+              removeClippedSubviews={true}
+              maxToRenderPerBatch={5}
               renderItem={({ item }) => (
                 <View style={styles.commentItem}>
                   <Image

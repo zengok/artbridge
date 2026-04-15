@@ -125,6 +125,7 @@ export default function FeedScreen() {
           <PostCard
             post={item}
             onComment={() => handleOpenComments(item.id)}
+            onUserPress={(userId) => router.push(`/user/${userId}`)}
           />
         )}
         ListHeaderComponent={Header}
@@ -132,7 +133,7 @@ export default function FeedScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews
-        maxToRenderPerBatch={10}
+        maxToRenderPerBatch={5}
         initialNumToRender={5}
         windowSize={10}
         refreshControl={

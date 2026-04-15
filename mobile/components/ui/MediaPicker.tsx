@@ -2,11 +2,11 @@ import React from 'react'
 import {
   View,
   Text,
-  Image,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native'
+import { Image } from 'expo-image'
 import { useMediaUpload, MediaFile } from '../../hooks/useMediaUpload'
 import UploadProgress from './UploadProgress'
 import { colors } from '../../constants/colors'

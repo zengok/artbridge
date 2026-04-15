@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   StatusBar,
-  TextStyle,
   Alert,
 } from 'react-native'
 import { useRouter } from 'expo-router'
@@ -17,9 +16,7 @@ import AppInput from '../../components/ui/AppInput'
 import SocialButton from '../../components/ui/SocialButton'
 import AuthHeader from '../../components/ui/AuthHeader'
 import KeyboardAvoidingWrapper from '../../components/ui/KeyboardAvoidingWrapper'
-import { colors } from '../../constants/colors'
-import { typography } from '../../constants/typography'
-import { spacing } from '../../constants/spacing'
+import { COLORS, FONT, WEIGHT, SPACE, RADIUS } from '../../constants/theme'
 
 interface FormErrors {
   displayName?: string
@@ -37,9 +34,9 @@ function getPasswordStrength(pw: string): { level: 'weak' | 'medium' | 'strong';
   if (/[a-z]/.test(pw)) score++
   if (/[0-9]/.test(pw)) score++
   if (/[^a-zA-Z0-9]/.test(pw)) score++
-  if (score <= 2) return { level: 'weak', color: colors.error, label: 'Zayıf' }
-  if (score <= 3) return { level: 'medium', color: colors.warning, label: 'Orta' }
-  return { level: 'strong', color: colors.success, label: 'Güçlü' }
+  if (score <= 2) return { level: 'weak', color: COLORS.error, label: 'Zayıf' }
+  if (score <= 3) return { level: 'medium', color: COLORS.warning, label: 'Orta' }
+  return { level: 'strong', color: COLORS.success, label: 'Güçlü' }
 }
 
 function validate(fields: {
@@ -90,7 +87,6 @@ export default function Register() {
     setErrors((e) => ({ ...e, [field]: undefined }))
 
   const handleUsernameChange = (text: string) => {
-    // Auto-format: lowercase, remove spaces and invalid chars
     const clean = text.toLowerCase().replace(/[^a-z0-9_]/g, '')
     setUsername(clean)
     clearError('username')
@@ -124,7 +120,7 @@ export default function Register() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
       <KeyboardAvoidingWrapper>
         <AuthHeader title="Hesap Oluştur 🎨" subtitle="Sanat dünyasına katıl" showBack={false} />
 
@@ -250,37 +246,57 @@ export default function Register() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1, backgroundColor: COLORS.bg },
+
   strengthWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: -spacing.sm,
-    marginBottom: spacing.md,
+    gap: SPACE.sm,
+    marginTop: -SPACE.sm,
+    marginBottom: SPACE.md,
   },
-  strengthBarBg: { flex: 1, height: 4, backgroundColor: colors.border, borderRadius: 2, overflow: 'hidden' },
-  strengthBar: { height: '100%', borderRadius: 2 },
-  strengthLabel: { fontSize: 12, fontWeight: '500', width: 44 },
-  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginBottom: spacing.md },
+  strengthBarBg: {
+    flex: 1,
+    height: 4,
+    backgroundColor: COLORS.border,
+    borderRadius: RADIUS.full,
+    overflow: 'hidden',
+  },
+  strengthBar: { height: '100%', borderRadius: RADIUS.full },
+  strengthLabel: { fontSize: FONT.xs, fontWeight: WEIGHT.medium, width: 44 },
+
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACE.sm,
+    marginBottom: SPACE.md,
+  },
   checkbox: {
     width: 22,
     height: 22,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
   },
-  checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
-  checkmark: { color: colors.white, fontSize: 14, fontWeight: '700' },
-  termsText: { flex: 1, fontSize: 13, color: colors.textSecondary, lineHeight: 20 },
-  termsLink: { color: colors.primary, fontWeight: '600', fontSize: 13 },
-  termsError: { ...(typography.caption as TextStyle), color: colors.error, marginTop: -spacing.sm, marginBottom: spacing.sm },
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.lg, gap: spacing.md },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  dividerText: { ...(typography.body2 as TextStyle), color: colors.textMuted },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.lg },
-  footerText: { ...(typography.body2 as TextStyle), color: colors.textSecondary },
-  footerLink: { ...(typography.body2 as TextStyle), color: colors.primary, fontWeight: '600' },
+  checkboxChecked: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  checkmark: { color: COLORS.textOnAccent, fontSize: 14, fontWeight: WEIGHT.bold },
+  termsText: { flex: 1, fontSize: FONT.xs, color: COLORS.textSecondary, lineHeight: 20 },
+  termsLink: { color: COLORS.accent, fontWeight: WEIGHT.semibold, fontSize: FONT.xs },
+  termsError: { fontSize: FONT.xs, color: COLORS.error, marginTop: -SPACE.sm, marginBottom: SPACE.sm },
+
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: SPACE.lg,
+    gap: SPACE.md,
+  },
+  dividerLine: { flex: 1, height: 1, backgroundColor: COLORS.border },
+  dividerText: { fontSize: FONT.sm, color: COLORS.textMuted },
+
+  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: SPACE.lg },
+  footerText: { fontSize: FONT.sm, color: COLORS.textSecondary },
+  footerLink: { fontSize: FONT.sm, color: COLORS.accent, fontWeight: WEIGHT.semibold },
 })
