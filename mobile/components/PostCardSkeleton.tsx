@@ -1,5 +1,5 @@
 import { View, StyleSheet, Dimensions } from 'react-native';
-import { COLORS, SPACING, RADIUS, SHADOW } from '../constants/theme';
+import { COLORS, SPACE, RADIUS, SHADOW } from '../constants/theme';
 
 const { width } = Dimensions.get('window');
 
@@ -26,26 +26,25 @@ export default function PostCardSkeleton() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: COLORS.card,
-    marginBottom: SPACING.lg,
+    backgroundColor: COLORS.bgCard,
+    marginBottom: SPACE.lg,
     borderRadius: RADIUS.lg,
     overflow: 'hidden',
-    ...SHADOW.sm,
   },
-  header: { flexDirection: 'row', alignItems: 'center', padding: SPACING.md },
+  header: { flexDirection: 'row', alignItems: 'center', padding: SPACE.md },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.borderLight },
-  headerText: { flex: 1, marginLeft: SPACING.md },
+  headerText: { flex: 1, marginLeft: SPACE.md },
   line1: { width: 120, height: 12, backgroundColor: COLORS.borderLight, borderRadius: 4, marginBottom: 6 },
   line2: { width: 80, height: 10, backgroundColor: COLORS.borderLight, borderRadius: 4 },
   media: { width: width - 32, height: width - 32, backgroundColor: COLORS.borderLight },
-  actions: { flexDirection: 'row', padding: SPACING.md, gap: SPACING.lg },
+  actions: { flexDirection: 'row', padding: SPACE.md, gap: SPACE.lg },
   actionItem: { width: 40, height: 24, backgroundColor: COLORS.borderLight, borderRadius: 4 },
   titleLine: {
-    height: 14, marginHorizontal: SPACING.md, marginBottom: SPACING.sm,
+    height: 14, marginHorizontal: SPACE.md, marginBottom: SPACE.sm,
     backgroundColor: COLORS.borderLight, borderRadius: 4,
   },
   descLine: {
-    height: 12, marginHorizontal: SPACING.md, marginBottom: SPACING.lg,
+    height: 12, marginHorizontal: SPACE.md, marginBottom: SPACE.lg,
     width: '80%', backgroundColor: COLORS.borderLight, borderRadius: 4,
   },
 });
