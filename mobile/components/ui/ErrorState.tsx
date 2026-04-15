@@ -1,5 +1,5 @@
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { COLORS, SPACING, TYPOGRAPHY, RADIUS } from '../../constants/theme';
+import { COLORS, SPACE, FONT, WEIGHT, RADIUS } from '../../constants/theme';
 
 interface Props {
   message?: string;
@@ -29,22 +29,22 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: SPACING.xxl,
+    padding: SPACE.xxl,
     minHeight: 300,
   },
-  icon: { fontSize: 56, marginBottom: SPACING.lg },
-  title: { ...TYPOGRAPHY.h3, color: COLORS.error, marginBottom: SPACING.sm },
+  icon: { fontSize: 56, marginBottom: SPACE.lg },
+  title: { fontSize: FONT.xl, fontWeight: WEIGHT.bold, color: COLORS.error, marginBottom: SPACE.sm },
   message: {
-    ...TYPOGRAPHY.caption,
+    fontSize: FONT.sm, color: COLORS.textSecondary,
     textAlign: 'center',
-    paddingHorizontal: SPACING.xl,
-    marginBottom: SPACING.lg,
+    paddingHorizontal: SPACE.xl,
+    marginBottom: SPACE.lg,
   },
   button: {
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: SPACING.xl,
-    paddingVertical: SPACING.md,
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.md,
     borderRadius: RADIUS.md,
   },
-  buttonText: { color: COLORS.textOnPrimary, fontWeight: '600', fontSize: 14 },
+  buttonText: { color: COLORS.textPrimary, fontWeight: WEIGHT.bold, fontSize: 14 },
 });
