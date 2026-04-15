@@ -1,24 +1,75 @@
-import { z } from 'zod';
+import { z } from 'zod'
 
-export const registerSchema = z.object({
+const passwordSchema = z
+  .string()
+  .min(8, 'Şifre en az 8 karakter olmalıdır')
+  .regex(/[A-Z]/, 'Şifre en az 1 büyük harf içermelidir')
+  .regex(/[a-z]/, 'Şifre en az 1 küçük harf içermelidir')
+  .regex(/[0-9]/, 'Şifre en az 1 rakam içermelidir')
+
+export const RegisterSchema = z.object({
   body: z.object({
     email: z.string().email('Geçerli bir e-posta adresi giriniz'),
-    password: z.string().min(6, 'Şifre en az 6 karakter olmalıdır'),
-    displayName: z.string().min(2, 'İsim en az 2 karakter olmalıdır').max(100, 'İsim en fazla 100 karakter olabilir'),
-    username: z.string().min(3, 'Kullanıcı adı en az 3 karakter olmalıdır').max(50, 'Kullanıcı adı en fazla 50 karakter olabilir'),
-    phone: z.string().optional()
+    password: passwordSchema,
+    username: z
+      .string()
+      .min(3, 'Kullanıcı adı en az 3 karakter olmalıdır')
+      .max(20, 'Kullanıcı adı en fazla 20 karakter olabilir')
+      .regex(/^[a-z0-9_]+$/, 'Kullanıcı adı sadece küçük harf, rakam ve _ içerebilir'),
+    displayName: z
+      .string()
+      .min(2, 'İsim en az 2 karakter olmalıdır')
+      .max(50, 'İsim en fazla 50 karakter olabilir'),
+    phone: z.string().optional(),
   }),
-});
+})
 
-export const loginSchema = z.object({
+export const LoginSchema = z.object({
   body: z.object({
-    emailOrUsername: z.string().min(3, 'Geçerli bir e-posta adresi veya kullanıcı adı giriniz'),
-    password: z.string().min(6, 'Şifre en az 6 karakter olmalıdır'),
+    email: z.string().email('Geçerli bir e-posta adresi giriniz'),
+    password: z.string().min(1, 'Şifre gereklidir'),
   }),
-});
+})
 
-export const refreshSchema = z.object({
+export const ForgotPasswordSchema = z.object({
+  body: z.object({
+    email: z.string().email('Geçerli bir e-posta adresi giriniz'),
+  }),
+})
+
+export const ResetPasswordSchema = z.object({
+  body: z.object({
+    token: z.string().min(1, 'Token gereklidir'),
+    newPassword: passwordSchema,
+  }),
+})
+
+export const RefreshTokenSchema = z.object({
   body: z.object({
     refreshToken: z.string().min(1, 'Refresh token gereklidir'),
   }),
-});
+})
+
+export const VerifyEmailSchema = z.object({
+  query: z.object({
+    token: z.string().min(1, 'Doğrulama token gereklidir'),
+  }),
+})
+
+export const ResendVerificationSchema = z.object({
+  body: z.object({
+    email: z.string().email('Geçerli bir e-posta adresi giriniz'),
+  }),
+})
+
+// Legacy aliases — keep existing route imports working
+export const registerSchema = RegisterSchema
+export const loginSchema = LoginSchema
+export const refreshSchema = RefreshTokenSchema
+
+// TypeScript inferred types
+export type RegisterDto = z.infer<typeof RegisterSchema>['body']
+export type LoginDto = z.infer<typeof LoginSchema>['body']
+export type ForgotPasswordDto = z.infer<typeof ForgotPasswordSchema>['body']
+export type ResetPasswordDto = z.infer<typeof ResetPasswordSchema>['body']
+export type RefreshTokenDto = z.infer<typeof RefreshTokenSchema>['body']

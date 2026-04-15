@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Image } from 'expo-image';
-import { Colors } from '../constants/Colors';
+import { colors } from '../constants/colors';
 import { formatDistanceToNow, isAfter, subDays, format } from 'date-fns';
 import { tr } from 'date-fns/locale';
 
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     marginRight: 10,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: colors.surface,
   },
   replyAvatar: {
     width: 28,
@@ -111,16 +111,16 @@ const styles = StyleSheet.create({
   displayName: {
     fontWeight: 'bold',
     fontSize: 14,
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     marginRight: 8,
   },
   time: {
     fontSize: 12,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
   },
   text: {
     fontSize: 14,
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 6,
     lineHeight: 20,
   },
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   },
   replyButtonText: {
     fontSize: 12,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
     fontWeight: '500',
   }
 });

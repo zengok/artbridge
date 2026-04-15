@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Switch, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
-import { Colors } from '../../constants/Colors';
+import { colors } from '../../constants/colors';
 import api from '../../services/api';
 
 interface NotificationPreferences {
@@ -59,7 +59,7 @@ export default function NotificationSettings() {
   if (isLoading) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color={Colors.light.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -86,7 +86,7 @@ export default function NotificationSettings() {
             <Switch
               value={preferences[item.key as keyof NotificationPreferences]}
               onValueChange={() => togglePreference(item.key as keyof NotificationPreferences)}
-              trackColor={{ false: '#767577', true: Colors.light.primary }}
+              trackColor={{ false: '#767577', true: colors.primary }}
               thumbColor={'#f4f3f4'}
             />
           </View>
@@ -99,7 +99,7 @@ export default function NotificationSettings() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: colors.background,
   },
   loaderContainer: {
     flex: 1,
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.surface,
+    borderBottomColor: colors.surface,
   },
   settingTextContainer: {
     flex: 1,
@@ -124,11 +124,11 @@ const styles = StyleSheet.create({
   settingTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   settingDescription: {
     fontSize: 13,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
   },
 });

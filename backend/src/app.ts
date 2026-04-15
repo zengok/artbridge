@@ -4,6 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import compression from 'compression';
+import passport from './config/passport';
 import routes from './routes';
 import { errorHandler } from './middleware/error.middleware';
 import { generalLimiter } from './middleware/rateLimiter.middleware';
@@ -49,6 +50,9 @@ app.use(compression({
   level: 6,
   threshold: 1024,
 }));
+
+// Passport (stateless — no sessions needed)
+app.use(passport.initialize());
 
 // Rate limiting
 app.use('/api/', generalLimiter);

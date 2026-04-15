@@ -1,159 +1,226 @@
-interface UploadResult {
-  url: string;
-  publicId: string;
-  format: string;
-  width?: number;
-  height?: number;
-  bytes: number;
-  thumbnailUrl?: string;
-  mediaType: 'image' | 'video';
+import {
+  PutObjectCommand,
+  HeadObjectCommand,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+} from '@aws-sdk/client-s3'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import { v4 as uuid } from 'uuid'
+import sharp from 'sharp'
+import { s3Client } from '../config/s3'
+import { env } from '../config/env'
+import { AppError } from '../utils/app-error'
+// Re-export for consumers
+export { AppError }
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+export interface PresignedUrlRequest {
+  userId: string
+  fileType: 'photo' | 'video' | 'avatar'
+  mimeType: string
+  fileSizeBytes: number
 }
 
-const isCloudinaryConfigured = (): boolean => {
-  return !!(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-    process.env.CLOUDINARY_API_KEY &&
-    process.env.CLOUDINARY_API_SECRET
-  );
-};
+export interface PresignedUrlResponse {
+  uploadUrl: string
+  fileKey: string
+  publicUrl: string
+  expiresIn: number
+}
 
-const mockUpload = async (
-  file: Express.Multer.File,
-  folder: string
-): Promise<UploadResult> => {
-  console.log('[MEDIA] Mock upload mode - using placeholder URLs');
-  
-  const timestamp = Date.now();
-  const randomSeed = Math.floor(Math.random() * 10000);
-  const isVideo = file.mimetype.startsWith('video/');
-  
-  if (isVideo) {
-    return {
-      url: `https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4`,
-      publicId: `mock_video_${timestamp}`,
-      format: 'mp4',
-      bytes: file.size,
-      thumbnailUrl: `https://picsum.photos/seed/${randomSeed}/800/600`,
-      mediaType: 'video',
-    };
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function mimeToExt(mimeType: string): string {
+  const map: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'video/mp4': 'mp4',
+    'video/quicktime': 'mov',
+    'video/x-m4v': 'm4v',
   }
-  
-  const artImages = [
-    `https://picsum.photos/seed/${randomSeed}/1080/1080`,
-    `https://picsum.photos/seed/${randomSeed + 1}/800/1200`,
-    `https://picsum.photos/seed/${randomSeed + 2}/1200/800`,
-  ];
-  
-  const imageUrl = artImages[Math.floor(Math.random() * artImages.length)];
-  
-  return {
-    url: imageUrl,
-    publicId: `mock_image_${timestamp}`,
-    format: 'jpg',
-    width: 1080,
-    height: 1080,
-    bytes: file.size,
-    thumbnailUrl: `https://picsum.photos/seed/${randomSeed}/400/400`,
-    mediaType: 'image',
-  };
-};
+  return map[mimeType] ?? 'bin'
+}
 
-const cloudinaryUpload = async (
-  file: Express.Multer.File,
-  folder: string
-): Promise<UploadResult> => {
-  const { v2: cloudinary } = await import('cloudinary');
-  
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-  });
-  
-  const isVideo = file.mimetype.startsWith('video/');
-  
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder: `artbridge/${folder}`,
-        resource_type: isVideo ? 'video' : 'image',
-        transformation: isVideo
-          ? [{ quality: 'auto', fetch_format: 'mp4' }]
-          : [
-              { width: 1080, crop: 'limit' },
-              { quality: 'auto', fetch_format: 'auto' },
-            ],
-      },
-      (error, result) => {
-        if (error || !result) {
-          reject(error || new Error('Upload failed'));
-          return;
-        }
-        
-        resolve({
-          url: result.secure_url,
-          publicId: result.public_id,
-          format: result.format,
-          width: result.width,
-          height: result.height,
-          bytes: result.bytes,
-          thumbnailUrl: isVideo
-            ? cloudinary.url(result.public_id + '.jpg', {
-                resource_type: 'video',
-                transformation: [
-                  { width: 400, height: 400, crop: 'fill' },
-                  { start_offset: '1' },
-                ],
-              })
-            : cloudinary.url(result.public_id, {
-                transformation: [
-                  { width: 400, height: 400, crop: 'fill' },
-                  { quality: 'auto', fetch_format: 'auto' },
-                ],
-              }),
-          mediaType: isVideo ? 'video' : 'image',
-        });
-      }
-    );
-    
-    uploadStream.end(file.buffer);
-  });
-};
+function buildFileKey(fileType: 'photo' | 'video' | 'avatar', userId: string, mimeType: string): string {
+  const id = uuid()
+  const ext = mimeToExt(mimeType)
+  if (fileType === 'avatar') return `uploads/avatars/${userId}/${id}.webp`
+  if (fileType === 'video') return `uploads/videos/originals/${userId}/${id}.${ext}`
+  return `uploads/photos/originals/${userId}/${id}.${ext}`
+}
 
-export const uploadMedia = async (
-  file: Express.Multer.File,
-  folder: string = 'posts'
-): Promise<UploadResult> => {
-  if (isCloudinaryConfigured()) {
-    try {
-      return await cloudinaryUpload(file, folder);
-    } catch (error) {
-      console.error('[MEDIA] Cloudinary upload failed, falling back to mock:', error);
-      return mockUpload(file, folder);
+function isS3Configured(): boolean {
+  return !!(env.aws.accessKeyId && env.aws.secretAccessKey && env.aws.bucketName)
+}
+
+// ─── Presigned Upload URL ─────────────────────────────────────────────────────
+
+export async function generatePresignedUploadUrl(
+  data: PresignedUrlRequest
+): Promise<PresignedUrlResponse> {
+  const { userId, fileType, mimeType, fileSizeBytes } = data
+
+  // Validate mime type
+  const allowed =
+    fileType === 'video' ? env.upload.allowedVideoTypes : env.upload.allowedPhotoTypes
+  if (!allowed.includes(mimeType)) {
+    throw new AppError(`Geçersiz dosya formatı: ${mimeType}`, 400, 'INVALID_MIME_TYPE')
+  }
+
+  // Validate file size
+  const maxBytes =
+    fileType === 'video'
+      ? env.upload.videoMaxSizeMB * 1024 * 1024
+      : fileType === 'avatar'
+        ? 5 * 1024 * 1024
+        : env.upload.photoMaxSizeMB * 1024 * 1024
+
+  if (fileSizeBytes > maxBytes) {
+    const maxMB = maxBytes / (1024 * 1024)
+    throw new AppError(`Dosya boyutu ${maxMB}MB limitini aşıyor`, 400, 'FILE_TOO_LARGE')
+  }
+
+  if (!isS3Configured()) {
+    // Dev mode: return a mock response
+    const fileKey = buildFileKey(fileType, userId, mimeType)
+    return {
+      uploadUrl: `http://localhost:9000/${env.aws.bucketName}/${fileKey}?mock=1`,
+      fileKey,
+      publicUrl: `${env.aws.bucketUrl || 'http://localhost:9000/artbridge-dev'}/${fileKey}`,
+      expiresIn: env.upload.presignedUrlExpiry,
     }
   }
-  
-  return mockUpload(file, folder);
-};
 
-export const deleteMedia = async (publicId: string): Promise<void> => {
-  if (!isCloudinaryConfigured() || publicId.startsWith('mock_')) {
-    console.log('[MEDIA] Skipping delete (mock or not configured)');
-    return;
+  const fileKey = buildFileKey(fileType, userId, mimeType)
+
+  const command = new PutObjectCommand({
+    Bucket: env.aws.bucketName,
+    Key: fileKey,
+    ContentType: mimeType,
+  })
+
+  const uploadUrl = await getSignedUrl(s3Client, command, {
+    expiresIn: env.upload.presignedUrlExpiry,
+  })
+
+  return {
+    uploadUrl,
+    fileKey,
+    publicUrl: `${env.aws.bucketUrl}/${fileKey}`,
+    expiresIn: env.upload.presignedUrlExpiry,
   }
-  
-  const { v2: cloudinary } = await import('cloudinary');
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-  });
-  
-  await cloudinary.uploader.destroy(publicId);
-};
+}
 
-export default {
-  uploadMedia,
-  deleteMedia,
-  isCloudinaryConfigured,
-};
+// ─── Confirm Upload ───────────────────────────────────────────────────────────
+
+export async function confirmUpload(
+  fileKey: string
+): Promise<{ exists: boolean; sizeBytes: number }> {
+  if (!isS3Configured()) {
+    // Dev mock: always return confirmed
+    return { exists: true, sizeBytes: 0 }
+  }
+
+  try {
+    const command = new HeadObjectCommand({
+      Bucket: env.aws.bucketName,
+      Key: fileKey,
+    })
+    const response = await s3Client.send(command)
+    return { exists: true, sizeBytes: response.ContentLength ?? 0 }
+  } catch (err: unknown) {
+    const awsErr = err as { name?: string; $metadata?: { httpStatusCode?: number } }
+    if (
+      awsErr.name === 'NotFound' ||
+      awsErr.$metadata?.httpStatusCode === 404
+    ) {
+      throw new AppError('Dosya S3\'te bulunamadı. Önce yükleme yapın.', 404, 'FILE_NOT_FOUND')
+    }
+    if (awsErr.$metadata?.httpStatusCode === 403) {
+      throw new AppError('S3 erişim reddedildi', 403, 'S3_ACCESS_DENIED')
+    }
+    throw new AppError('S3 doğrulama hatası', 500, 'S3_ERROR')
+  }
+}
+
+// ─── Delete ───────────────────────────────────────────────────────────────────
+
+export async function deleteFile(fileKey: string): Promise<void> {
+  if (!isS3Configured()) return
+
+  try {
+    await s3Client.send(
+      new DeleteObjectCommand({ Bucket: env.aws.bucketName, Key: fileKey })
+    )
+  } catch {
+    // Best-effort delete — don't throw if file already gone
+  }
+}
+
+export async function deleteFiles(fileKeys: string[]): Promise<void> {
+  if (!isS3Configured() || fileKeys.length === 0) return
+
+  const chunks: string[][] = []
+  for (let i = 0; i < fileKeys.length; i += 1000) {
+    chunks.push(fileKeys.slice(i, i + 1000))
+  }
+
+  for (const chunk of chunks) {
+    await s3Client.send(
+      new DeleteObjectsCommand({
+        Bucket: env.aws.bucketName,
+        Delete: {
+          Objects: chunk.map((Key) => ({ Key })),
+          Quiet: true,
+        },
+      })
+    )
+  }
+}
+
+// ─── Avatar Processing ────────────────────────────────────────────────────────
+
+export async function processAvatar(buffer: Buffer): Promise<Buffer> {
+  return sharp(buffer)
+    .resize(400, 400, { fit: 'cover', position: 'center' })
+    .webp({ quality: 85 })
+    .toBuffer()
+}
+
+export async function uploadAvatarToS3(
+  userId: string,
+  buffer: Buffer
+): Promise<string> {
+  const processed = await processAvatar(buffer)
+  const fileKey = `uploads/avatars/${userId}/${uuid()}.webp`
+
+  if (!isS3Configured()) {
+    return `${env.aws.bucketUrl || 'http://localhost:9000/artbridge-dev'}/${fileKey}`
+  }
+
+  await s3Client.send(
+    new PutObjectCommand({
+      Bucket: env.aws.bucketName,
+      Key: fileKey,
+      Body: processed,
+      ContentType: 'image/webp',
+    })
+  )
+
+  return `${env.aws.bucketUrl}/${fileKey}`
+}
+
+// ─── Named export object (backward compat) ───────────────────────────────────
+
+export const mediaService = {
+  generatePresignedUploadUrl,
+  confirmUpload,
+  deleteFile,
+  deleteFiles,
+  processAvatar,
+  uploadAvatarToS3,
+}
+
+export default mediaService

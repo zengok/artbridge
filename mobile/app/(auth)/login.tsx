@@ -1,126 +1,131 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useAuthStore } from '../../store/authStore';
-import { Colors } from '../../constants/Colors';
+import React, { useState } from 'react'
+import { View, Text, TouchableOpacity, StyleSheet, StatusBar, TextStyle } from 'react-native'
+import { useRouter } from 'expo-router'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { useAuthStore } from '../../store/authStore'
+import { useToast } from '../../components/ui/ToastManager'
+import AppButton from '../../components/ui/AppButton'
+import AppInput from '../../components/ui/AppInput'
+import SocialButton from '../../components/ui/SocialButton'
+import AuthHeader from '../../components/ui/AuthHeader'
+import KeyboardAvoidingWrapper from '../../components/ui/KeyboardAvoidingWrapper'
+import { colors } from '../../constants/colors'
+import { typography } from '../../constants/typography'
+import { spacing } from '../../constants/spacing'
+
+interface FormErrors { email?: string; password?: string }
+
+function validate(email: string, password: string): FormErrors {
+  const errs: FormErrors = {}
+  if (!email.trim()) errs.email = 'E-posta gereklidir'
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'Geçerli bir e-posta giriniz'
+  if (!password) errs.password = 'Şifre gereklidir'
+  return errs
+}
+
+function extractMessage(err: unknown): string {
+  if (err && typeof err === 'object' && 'response' in err) {
+    const e = err as { response?: { data?: { message?: string } } }
+    return e.response?.data?.message ?? e.response?.data?.error ?? 'Giriş yapılamadı'
+  }
+  return 'Giriş yapılamadı'
+}
 
 export default function Login() {
-  const router = useRouter();
-  const { login, isLoading } = useAuthStore();
-  const [emailOrUsername, setEmailOrUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const router = useRouter()
+  const { login, isLoading } = useAuthStore()
+  const { show: showToast } = useToast()
+
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [errors, setErrors] = useState<FormErrors>({})
 
   const handleLogin = async () => {
-    if (!emailOrUsername || !password) {
-      Alert.alert('Hata', 'Lütfen tüm alanları doldurun');
-      return;
-    }
-    
+    const errs = validate(email.trim(), password)
+    if (Object.keys(errs).length) { setErrors(errs); return }
+    setErrors({})
     try {
-      await login({ emailOrUsername, password });
-      router.replace('/(tabs)');
-    } catch (error: any) {
-      Alert.alert('Hata', error.response?.data?.message || 'Giriş yapılamadı');
+      await login(email.trim().toLowerCase(), password)
+      router.replace('/(tabs)')
+    } catch (err) {
+      showToast(extractMessage(err), 'error')
     }
-  };
+  }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>ArtBridge'e Hoş Geldin</Text>
-      <Text style={styles.subtitle}>Sanatını paylaşmak için giriş yap</Text>
-      
-      <TextInput
-        style={styles.input}
-        placeholder="E-posta veya Kullanıcı Adı"
-        placeholderTextColor={Colors.light.textSecondary}
-        value={emailOrUsername}
-        onChangeText={setEmailOrUsername}
-        autoCapitalize="none"
-      />
-      
-      <TextInput
-        style={styles.input}
-        placeholder="Şifre"
-        placeholderTextColor={Colors.light.textSecondary}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
-      
-      <TouchableOpacity 
-        style={styles.button} 
-        onPress={handleLogin}
-        disabled={isLoading}
-      >
-        {isLoading ? (
-          <ActivityIndicator color={Colors.light.background} />
-        ) : (
-          <Text style={styles.buttonText}>Giriş Yap</Text>
-        )}
-      </TouchableOpacity>
-      
-      <View style={styles.registerContainer}>
-        <Text style={styles.registerText}>Hesabın yok mu? </Text>
-        <TouchableOpacity onPress={() => router.push('/(auth)/register')}>
-          <Text style={styles.registerLink}>Kayıt Ol</Text>
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <KeyboardAvoidingWrapper>
+        <AuthHeader title="Tekrar Hoşgeldin 👋" subtitle="Hesabına giriş yap" showBack={false} />
+
+        <AppInput
+          label="E-posta"
+          placeholder="ornek@mail.com"
+          value={email}
+          onChangeText={(t) => { setEmail(t); setErrors((e) => ({ ...e, email: undefined })) }}
+          error={errors.email}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          accessibilityHint="E-posta adresinizi girin"
+          returnKeyType="next"
+        />
+
+        <AppInput
+          label="Şifre"
+          placeholder="••••••••"
+          value={password}
+          onChangeText={(t) => { setPassword(t); setErrors((e) => ({ ...e, password: undefined })) }}
+          error={errors.password}
+          secureTextEntry
+          accessibilityHint="Şifrenizi girin"
+          returnKeyType="done"
+          onSubmitEditing={handleLogin}
+        />
+
+        <TouchableOpacity
+          onPress={() => router.push('/(auth)/forgot-password')}
+          style={styles.forgotLink}
+          accessibilityRole="link"
+          accessibilityLabel="Şifremi unuttum"
+        >
+          <Text style={styles.forgotText}>Şifremi Unuttum</Text>
         </TouchableOpacity>
-      </View>
-    </View>
-  );
+
+        <AppButton
+          title="Giriş Yap"
+          onPress={handleLogin}
+          loading={isLoading}
+          fullWidth
+          variant="primary"
+        />
+
+        <View style={styles.divider}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>veya</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        <SocialButton onPress={() => showToast('Google girişi yakında aktif olacak', 'info')} />
+
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Hesabın yok mu? </Text>
+          <TouchableOpacity onPress={() => router.replace('/(auth)/register')} accessibilityRole="link">
+            <Text style={styles.footerLink}>Kayıt Ol</Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingWrapper>
+    </SafeAreaView>
+  )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    justifyContent: 'center',
-    backgroundColor: Colors.light.background,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: Colors.light.primary,
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: 16,
-    color: Colors.light.textSecondary,
-    marginBottom: 40,
-    textAlign: 'center',
-  },
-  input: {
-    backgroundColor: Colors.light.surface,
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 15,
-    fontSize: 16,
-    color: Colors.light.textPrimary,
-  },
-  button: {
-    backgroundColor: Colors.light.primary,
-    padding: 15,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  buttonText: {
-    color: Colors.light.background,
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  registerContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 30,
-  },
-  registerText: {
-    color: Colors.light.textSecondary,
-    fontSize: 14,
-  },
-  registerLink: {
-    color: Colors.light.primary,
-    fontSize: 14,
-    fontWeight: 'bold',
-  },
-});
+  safe: { flex: 1, backgroundColor: colors.background },
+  forgotLink: { alignSelf: 'flex-end', marginBottom: spacing.lg },
+  forgotText: { color: colors.primary, fontSize: 14, fontWeight: '500' },
+  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.lg, gap: spacing.md },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  dividerText: { ...(typography.body2 as TextStyle), color: colors.textMuted },
+  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xl },
+  footerText: { ...(typography.body2 as TextStyle), color: colors.textSecondary },
+  footerLink: { ...(typography.body2 as TextStyle), color: colors.primary, fontWeight: '600' },
+})

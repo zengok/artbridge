@@ -1,10 +1,11 @@
-import Redis from 'ioredis';
-import logger from '../utils/logger';
+import Redis from 'ioredis'
+import logger from '../utils/logger'
+import { env } from './env'
 
-let redis: Redis;
+let redis: Redis
 
 try {
-  redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', {
+  redis = new Redis(env.redisUrl, {
     connectTimeout: 5000,
     maxRetriesPerRequest: 1,
     retryStrategy: (times) => {

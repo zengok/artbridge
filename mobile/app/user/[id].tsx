@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useUserProfile, useInfiniteUserPosts, useFollow, useUnfollow } from '../../hooks/useUser';
-import { Colors } from '../../constants/Colors';
+import { colors } from '../../constants/colors';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 const { width } = Dimensions.get('window');
@@ -38,7 +38,7 @@ export default function UserProfileScreen() {
   if (profileLoading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.light.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </SafeAreaView>
     );
   }
@@ -59,7 +59,7 @@ export default function UserProfileScreen() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color={Colors.light.textPrimary} />
+          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{profile.username}</Text>
         <View style={{ width: 24 }} />
@@ -122,7 +122,7 @@ export default function UserProfileScreen() {
         {/* Posts Grid */}
         <View style={styles.gridSection}>
           {postsLoading ? (
-            <ActivityIndicator style={{ marginTop: 20 }} color={Colors.light.primary} />
+            <ActivityIndicator style={{ marginTop: 20 }} color={colors.primary} />
           ) : posts.length > 0 ? (
             <View style={styles.grid}>
               {posts.map((post) => (
@@ -141,7 +141,7 @@ export default function UserProfileScreen() {
             </View>
           ) : (
             <View style={styles.emptyContainer}>
-              <Ionicons name="camera-outline" size={60} color={Colors.light.textSecondary} />
+              <Ionicons name="camera-outline" size={60} color={colors.textSecondary} />
               <Text style={styles.emptyText}>Henüz gönderi yok.</Text>
             </View>
           )}
@@ -154,7 +154,7 @@ export default function UserProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
@@ -167,12 +167,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   errorText: {
-    color: Colors.light.error,
+    color: colors.error,
     fontSize: 16,
     marginBottom: 16,
   },
   backButton: {
-    backgroundColor: Colors.light.primary,
+    backgroundColor: colors.primary,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
@@ -188,12 +188,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.surface,
+    borderBottomColor: colors.surface,
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
   },
   profileSection: {
     padding: 16,
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 40,
     borderWidth: 1,
-    borderColor: Colors.light.surface,
+    borderColor: colors.surface,
   },
   statsContainer: {
     flex: 1,
@@ -222,22 +222,22 @@ const styles = StyleSheet.create({
   statNumber: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
   },
   statLabel: {
     fontSize: 12,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
     marginTop: 4,
   },
   displayName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   bio: {
     fontSize: 14,
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 12,
     lineHeight: 20,
   },
@@ -248,33 +248,33 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   categoryBadge: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: colors.surface,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
   },
   categoryBadgeText: {
     fontSize: 12,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
     fontWeight: '600',
   },
   followButton: {
-    backgroundColor: Colors.light.primary,
+    backgroundColor: colors.primary,
     paddingVertical: 8,
     borderRadius: 8,
     alignItems: 'center',
   },
   followButtonFollowing: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: Colors.light.border || '#E5E7EB',
+    borderColor: colors.border || '#E5E7EB',
   },
   followButtonText: {
     fontWeight: 'bold',
     color: '#FFF',
   },
   followButtonTextFollowing: {
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
   },
   gridSection: {
     flex: 1,
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     marginTop: 16,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
     fontSize: 16,
   },
 });

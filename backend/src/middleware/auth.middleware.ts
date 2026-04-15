@@ -1,44 +1,67 @@
-import { Request, Response, NextFunction } from 'express';
-import { verifyAccessToken } from '../utils/jwt';
-import { sendResponse } from '../utils/response';
-import logger from '../utils/logger';
+import { Request, Response, NextFunction, RequestHandler } from 'express'
+import { verifyAccessToken } from '../utils/token'
+import { sendResponse } from '../utils/response'
+import logger from '../utils/logger'
 
-export const authenticate = (req: Request, res: Response, next: NextFunction) => {
-  const authHeader = req.headers.authorization;
+export const authenticate: RequestHandler = (req, res, next) => {
+  const authHeader = req.headers.authorization
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return sendResponse(res, 401, false, undefined, 'Yetkisiz erişim', 'Missing or invalid token');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return sendResponse(res, 401, false, undefined, 'Yetkisiz erişim', 'Missing or invalid token')
   }
 
-  const token = authHeader.split(' ')[1];
+  const token = authHeader.split(' ')[1]
+  const payload = verifyAccessToken(token)
 
-  try {
-    const decoded = verifyAccessToken(token);
-    req.user = decoded;
-    next();
-  } catch (err: any) {
-    logger.error('Token verification error', err);
-    return sendResponse(res, 403, false, undefined, 'Geçersiz veya süresi dolmuş token', 'Invalid or expired token');
+  if (!payload) {
+    logger.warn('Invalid or expired access token')
+    return sendResponse(
+      res,
+      401,
+      false,
+      undefined,
+      'Geçersiz veya süresi dolmuş token',
+      'Invalid or expired token'
+    )
   }
-};
-// Opsiyonel auth - token varsa user'ı ekle, yoksa geç
-export const optionalAuth = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
+
+  req.user = { id: payload.sub, sub: payload.sub, userId: payload.sub, role: payload.role }
+  next()
+}
+
+export const optionalAuth: RequestHandler = (req, _res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return next();
+    const authHeader = req.headers.authorization
+    if (!authHeader?.startsWith('Bearer ')) return next()
+
+    const token = authHeader.split(' ')[1]
+    const payload = verifyAccessToken(token)
+
+    if (payload) {
+      req.user = { id: payload.sub, sub: payload.sub, userId: payload.sub, role: payload.role }
     }
-    
-    const token = authHeader.split(' ')[1];
-    const decoded = verifyAccessToken(token);
-    
-    (req as any).user = decoded;
-    next();
-  } catch (error) {
-    next();
+  } catch {
+    // Silently ignore — optional auth never blocks the request
   }
-};
+  next()
+}
+
+export const requireRole =
+  (...roles: string[]): RequestHandler =>
+  (req, res, next) => {
+    if (!req.user) {
+      return sendResponse(res, 401, false, undefined, 'Yetkisiz erişim')
+    }
+
+    if (!roles.includes(req.user.role)) {
+      return sendResponse(
+        res,
+        403,
+        false,
+        undefined,
+        'Bu işlem için yetkiniz bulunmamaktadır'
+      )
+    }
+
+    next()
+  }

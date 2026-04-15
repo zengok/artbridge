@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
-import { Colors } from '../../constants/Colors';
+import { colors } from '../../constants/colors'
 
 export default function PrivacyPolicyScreen() {
   return (
@@ -39,7 +39,7 @@ export default function PrivacyPolicyScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: colors.background,
   },
   content: {
     padding: 16,
@@ -48,24 +48,24 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 8,
   },
   date: {
     fontSize: 14,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
     marginBottom: 24,
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     marginTop: 16,
     marginBottom: 8,
   },
   paragraph: {
     fontSize: 14,
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     lineHeight: 22,
     marginBottom: 16,
   },

@@ -4,7 +4,7 @@ import BottomSheet, { BottomSheetBackdrop, BottomSheetFlatList } from '@gorhom/b
 import { usePostComments, useCreateComment, useDeleteComment } from '../hooks/useComments';
 import { useMyProfile } from '../hooks/useUser';
 import CommentItem from './CommentItem';
-import { Colors } from '../constants/Colors';
+import { colors } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import api from '../services/api';
@@ -148,7 +148,7 @@ export default function CommentSection({ postId, isVisible, onClose }: CommentSe
             <View style={styles.replyingToIndicator}>
               <Text style={styles.replyingToText}>↩ {replyingTo.user.displayName} kullanıcısına yanıt</Text>
               <TouchableOpacity onPress={handleCancelReply}>
-                <Ionicons name="close-circle" size={16} color={Colors.light.textSecondary} />
+                <Ionicons name="close-circle" size={16} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
           )}
@@ -186,18 +186,18 @@ export default function CommentSection({ postId, isVisible, onClose }: CommentSe
 
 const styles = StyleSheet.create({
   bottomSheetBackground: {
-    backgroundColor: Colors.light.background,
+    backgroundColor: colors.background,
   },
   header: {
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.surface,
+    borderBottomColor: colors.surface,
   },
   headerTitle: {
     fontWeight: 'bold',
     fontSize: 16,
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
   },
   listContent: {
     paddingBottom: 20,
@@ -207,34 +207,34 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   viewMoreRepliesText: {
-    color: Colors.light.secondary,
+    color: colors.secondary,
     fontWeight: '600',
     fontSize: 13,
   },
   emptyText: {
     textAlign: 'center',
     marginTop: 40,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
   },
   inputContainer: {
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: Colors.light.surface,
-    backgroundColor: Colors.light.background,
+    borderTopColor: colors.surface,
+    backgroundColor: colors.background,
   },
   replyingToIndicator: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: Colors.light.surface,
+    backgroundColor: colors.surface,
     padding: 8,
     borderRadius: 8,
     marginBottom: 8,
   },
   replyingToText: {
     fontSize: 12,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
   },
   inputRow: {
     flexDirection: 'row',
@@ -245,20 +245,20 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     marginRight: 10,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: colors.surface,
     marginBottom: 4,
   },
   input: {
     flex: 1,
     minHeight: 40,
     maxHeight: 100,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: colors.surface,
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 10,
     fontSize: 14,
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
   },
   sendButton: {
     marginLeft: 12,
@@ -266,12 +266,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   sendButtonText: {
-    color: Colors.light.primary,
+    color: colors.primary,
     fontWeight: 'bold',
     fontSize: 15,
   },
   sendButtonTextDisabled: {
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
     opacity: 0.5,
   }
 });

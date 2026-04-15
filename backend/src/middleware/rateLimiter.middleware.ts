@@ -1,24 +1,28 @@
 import rateLimit from 'express-rate-limit';
 
+const isDev = process.env.NODE_ENV === 'development';
+
 export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // Limit each IP to 5 requests per window
+  windowMs: 15 * 60 * 1000,
+  // Dev ortamında 100, production'da 5 istek
+  max: isDev ? 100 : 5,
   message: {
     success: false,
     message: 'Çok fazla giriş denemesi, lütfen 15 dakika sonra tekrar deneyin.'
   },
-  standardHeaders: true, 
+  standardHeaders: true,
   legacyHeaders: false,
 });
 
 export const generalLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 100, // Limit to 100 requests per minute
+  windowMs: 60 * 1000,
+  // Dev ortamında 500, production'da 100 istek
+  max: isDev ? 500 : 100,
   message: {
     success: false,
     message: 'Çok fazla istek gönderdiniz, lütfen bekleyin.'
   },
-  standardHeaders: true, 
+  standardHeaders: true,
   legacyHeaders: false,
 });
 

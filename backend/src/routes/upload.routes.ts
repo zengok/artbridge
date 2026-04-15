@@ -1,44 +1,35 @@
-import { Router, Request, Response } from 'express';
-import { uploadMedia as uploadMulter } from '../middleware/upload.middleware';
-import { uploadMedia } from '../services/media.service';
-import { authenticate } from '../middleware/auth.middleware';
+import { Router } from 'express'
+import multer from 'multer'
+import { authenticate } from '../middleware/auth.middleware'
+import { presign, confirm, uploadAvatar } from '../controllers/upload.controller'
+import { AppError } from '../utils/app-error'
+import { env } from '../config/env'
 
-const router = Router();
+const router = Router()
 
-// POST /api/v1/upload/media
-// Tek bir medya dosyası yükler (resim veya video)
-router.post('/media', authenticate, (req: Request, res: Response) => {
-  uploadMulter(req, res, async (err) => {
-    if (err) {
-      return res.status(400).json({
-        success: false,
-        error: err.message || 'Dosya yükleme hatası',
-      });
-    }
-    
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        error: 'Dosya yüklenmedi',
-      });
-    }
-    
-    try {
-      const userId = (req as any).user.userId;
-      const result = await uploadMedia(req.file, `posts/${userId}`);
-      
-      res.json({
-        success: true,
-        data: result,
-      });
-    } catch (error: any) {
-      console.error('[UPLOAD ERROR]', error);
-      res.status(500).json({
-        success: false,
-        error: 'Yükleme sırasında bir hata oluştu',
-      });
-    }
-  });
-});
+// ─── Multer: avatar only (memory, 5MB, image types) ──────────────────────────
 
-export default router;
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (env.upload.allowedPhotoTypes.includes(file.mimetype)) {
+      cb(null, true)
+    } else {
+      cb(new AppError('Geçersiz dosya formatı. jpeg, png veya webp gönderin.', 400))
+    }
+  },
+})
+
+// ─── Routes ───────────────────────────────────────────────────────────────────
+
+// POST /api/v1/upload/presign
+router.post('/presign', authenticate, presign)
+
+// POST /api/v1/upload/confirm
+router.post('/confirm', authenticate, confirm)
+
+// POST /api/v1/upload/avatar
+router.post('/avatar', authenticate, avatarUpload.single('avatar'), uploadAvatar)
+
+export default router

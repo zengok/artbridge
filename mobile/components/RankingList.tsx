@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useCurrentMonthRankings } from '../hooks/useRankings';
-import { Colors } from '../constants/Colors';
+import { colors } from '../constants/colors';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -15,7 +15,7 @@ export default function RankingList({ category }: RankingListProps) {
   const router = useRouter();
 
   if (isLoading) {
-    return <ActivityIndicator style={styles.loader} color={Colors.light.primary} />;
+    return <ActivityIndicator style={styles.loader} color={colors.primary} />;
   }
 
   if (!rankings || rankings.length === 0) {
@@ -27,7 +27,7 @@ export default function RankingList({ category }: RankingListProps) {
   }
 
   const renderRankingItem = ({ item }: { item: any }) => {
-    let rankColor = Colors.light.textPrimary;
+    let rankColor = colors.textPrimary;
     if (item.rank === 1) rankColor = '#F1C40F'; // Gold
     else if (item.rank === 2) rankColor = '#95A5A6'; // Silver
     else if (item.rank === 3) rankColor = '#D35400'; // Bronze
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 12,
     paddingHorizontal: 16,
   },
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
     fontSize: 14,
   },
   listContent: {
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   },
   itemContainer: {
     width: 200,
-    backgroundColor: Colors.light.surface,
+    backgroundColor: colors.surface,
     borderRadius: 12,
     marginHorizontal: 4,
     padding: 10,
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -10,
     left: 10,
-    backgroundColor: Colors.light.background,
+    backgroundColor: colors.background,
     borderRadius: 15,
     width: 30,
     height: 30,
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   postTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   userRow: {
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   },
   username: {
     fontSize: 12,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
   },
   scoreContainer: {
     position: 'absolute',

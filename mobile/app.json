@@ -29,8 +29,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "app.artbridge",
-      "googleServicesFile": "./google-services.json"
+      "package": "app.artbridge"
     },
     "web": {
       "bundler": "metro",

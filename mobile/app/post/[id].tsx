@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { usePost } from '../../hooks/usePosts';
 import PostCard from '../../components/PostCard';
-import { Colors } from '../../constants/Colors';
+import { colors } from '../../constants/colors';
 
 export default function PostDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -15,7 +15,7 @@ export default function PostDetailScreen() {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.light.primary} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -35,7 +35,7 @@ export default function PostDetailScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.headerButton}>
-          <Ionicons name="arrow-back" size={24} color={Colors.light.textPrimary} />
+          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Gönderi</Text>
         <View style={styles.headerSpacer} />
@@ -45,7 +45,7 @@ export default function PostDetailScreen() {
         <PostCard post={post} onUserPress={() => router.push(`/user/${post.userId}`)} />
         
         <View style={styles.commentsPlaceholder}>
-          <Ionicons name="chatbubbles-outline" size={40} color={Colors.light.textSecondary} />
+          <Ionicons name="chatbubbles-outline" size={40} color={colors.textSecondary} />
           <Text style={styles.placeholderText}>Yorumlar Hafta 3'te eklenecek</Text>
         </View>
       </ScrollView>
@@ -70,11 +70,11 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 16,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
     marginBottom: 16,
   },
   backButton: {
-    backgroundColor: Colors.light.primary,
+    backgroundColor: colors.primary,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
@@ -89,9 +89,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: Colors.light.background,
+    backgroundColor: colors.background,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.light.surface,
+    borderBottomColor: colors.surface,
     marginBottom: 10,
   },
   headerButton: {
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.light.textPrimary,
+    color: colors.textPrimary,
   },
   headerSpacer: {
     width: 32,
@@ -109,12 +109,12 @@ const styles = StyleSheet.create({
     padding: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.light.background,
+    backgroundColor: colors.background,
     marginTop: 10,
   },
   placeholderText: {
     marginTop: 10,
-    color: Colors.light.textSecondary,
+    color: colors.textSecondary,
     fontSize: 14,
   },
 });
