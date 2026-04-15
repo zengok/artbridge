@@ -19,7 +19,7 @@ try {
   });
 
   redis.on('connect', () => logger.info('Redis connected'));
-  redis.on('error', (err) => logger.warn(`Redis error (cache disabled): ${err.message}`));
+  redis.on('error', (err) => logger.warn(`Redis error (cache disabled): ${err.message || String(err)}`));
   
   // Try to connect – if it fails it won't crash the server
   redis.connect().catch(() => {

@@ -1,261 +1,223 @@
-import { useState, memo } from 'react';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withSequence,
-} from 'react-native-reanimated';
-import { postService } from '../services/post.service';
+import { memo, useState } from 'react'
 import {
-  View,
-  Text,
-  Image,
-  StyleSheet,
-  TouchableOpacity,
-  Dimensions,
-} from 'react-native';
-import { Post, CATEGORIES } from '../types';
-import { formatRelativeTime } from '../utils/time';
+  View, Text, TouchableOpacity, StyleSheet, Dimensions, Pressable,
+} from 'react-native'
+import { Image } from 'expo-image'
+import Animated, {
+  useSharedValue, useAnimatedStyle, withSpring, withSequence,
+} from 'react-native-reanimated'
+import { Ionicons } from '@expo/vector-icons'
+import { router } from 'expo-router'
+import { postService } from '../services/post.service'
+import { Post, CATEGORIES } from '../types'
+import { formatRelativeTime } from '../utils/time'
+import { COLORS, FONT, WEIGHT, SPACE, RADIUS } from '../constants/theme'
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: W } = Dimensions.get('window')
+const MEDIA_H = W * 1.1   // Dikey oran — Instagram gibi
 
 interface PostCardProps {
-  post: Post;
-  onPress?: () => void;
-  onLike?: () => void;
-  onComment?: () => void;
-  onShare?: () => void;
-  onUserPress?: () => void;
+  post: Post
+  onComment?: () => void
+  onUserPress?: (userId: string) => void
 }
 
-function PostCard({
-  post,
-  onPress,
-  onLike,
-  onComment,
-  onShare,
-  onUserPress,
-}: PostCardProps) {
-  const [imageError, setImageError] = useState(false);
-  const [isLiked, setIsLiked] = useState(post.isLiked || false);
-  const [likeCount, setLikeCount] = useState(post.likeCount);
-  const scale = useSharedValue(1);
-  
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-  
+function PostCard({ post, onComment, onUserPress }: PostCardProps) {
+  const [liked, setLiked] = useState(post.isLiked ?? false)
+  const [likeCount, setLikeCount] = useState(post.likeCount)
+  const heartScale = useSharedValue(1)
+
+  const heartStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: heartScale.value }],
+  }))
+
   const handleLike = async () => {
-    // Optimistic update
-    const newLiked = !isLiked;
-    setIsLiked(newLiked);
-    setLikeCount((prev) => (newLiked ? prev + 1 : prev - 1));
-    
-    // Animasyon
-    scale.value = withSequence(
-      withSpring(1.3, { damping: 3 }),
-      withSpring(1)
-    );
-    
-    // API çağrısı
+    const next = !liked
+    setLiked(next)
+    setLikeCount((c) => (next ? c + 1 : c - 1))
+    heartScale.value = withSequence(withSpring(1.4, { damping: 3 }), withSpring(1))
     try {
-      const result = await postService.toggleLike(post.id);
-      setIsLiked(result.liked);
-      setLikeCount(result.likeCount);
-    } catch (error) {
-      // Rollback
-      setIsLiked(!newLiked);
-      setLikeCount((prev) => (newLiked ? prev - 1 : prev + 1));
-      console.error('[LIKE ERROR]', error);
+      const res = await postService.toggleLike(post.id)
+      setLiked(res.liked)
+      setLikeCount(res.likeCount)
+    } catch {
+      setLiked(!next)
+      setLikeCount((c) => (next ? c - 1 : c + 1))
     }
-  };
-  
-  const category = CATEGORIES.find((c) => c.value === post.category);
-  const imageUrl = post.mediaUrls[0];
-  
+  }
+
+  const cat = CATEGORIES.find((c) => c.value === post.category)
+  const catColor = (COLORS[post.category as keyof typeof COLORS] as string) ?? COLORS.textMuted
+
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <TouchableOpacity style={styles.header} onPress={onUserPress}>
+    <View style={styles.card}>
+      {/* ── Header ── */}
+      <TouchableOpacity
+        style={styles.header}
+        onPress={() => onUserPress ? onUserPress(post.userId) : router.push(`/user/${post.userId}`)}
+        activeOpacity={0.7}
+      >
         <Image
-          source={{
-            uri: post.user.avatarUrl || `https://i.pravatar.cc/150?u=${post.user.id}`,
-          }}
+          source={
+            post.user.avatarUrl
+              ? { uri: post.user.avatarUrl }
+              : { uri: `https://ui-avatars.com/api/?name=${post.user.displayName}&background=1A1A2E&color=fff&size=80` }
+          }
           style={styles.avatar}
+          contentFit="cover"
+          transition={200}
         />
-        <View style={styles.headerText}>
+        <View style={styles.headerMeta}>
           <Text style={styles.displayName}>{post.user.displayName}</Text>
           <Text style={styles.username}>@{post.user.username}</Text>
         </View>
-        <View style={[styles.categoryBadge, { backgroundColor: category?.color }]}>
-          <Text style={styles.categoryText}>
-            {category?.icon} {category?.label}
+        <View style={[styles.catBadge, { backgroundColor: catColor + '22', borderColor: catColor + '55' }]}>
+          <Text style={[styles.catText, { color: catColor }]}>
+            {cat?.icon}  {cat?.label}
           </Text>
         </View>
       </TouchableOpacity>
-      
-      {/* Media */}
-      <TouchableOpacity activeOpacity={0.95} onPress={onPress}>
-        {imageError ? (
-          <View style={styles.mediaError}>
-            <Text style={styles.mediaErrorText}>Görsel yüklenemedi</Text>
-          </View>
-        ) : (
-          <Image
-            source={{ uri: imageUrl }}
-            style={styles.media}
-            onError={() => setImageError(true)}
-            resizeMode="cover"
-          />
-        )}
-      </TouchableOpacity>
-      
-      {/* Actions */}
+
+      {/* ── Media ── */}
+      <Pressable onPress={() => router.push(`/post/${post.id}`)}>
+        <Image
+          source={{ uri: post.mediaUrls?.[0] || post.thumbnailUrl || '' }}
+          style={styles.media}
+          contentFit="cover"
+          transition={300}
+          placeholder={{ blurhash: 'LGF5?xYk^6#M@-5c,1Ex@@or[Q6.' }}
+        />
+      </Pressable>
+
+      {/* ── Actions ── */}
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.actionButton} onPress={handleLike}>
-          <Animated.Text style={[styles.actionIcon, animatedStyle]}>
-            {isLiked ? '❤️' : '🤍'}
-          </Animated.Text>
-          <Text style={styles.actionCount}>{likeCount}</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity style={styles.actionButton} onPress={onComment}>
-          <Text style={styles.actionIcon}>💬</Text>
-          <Text style={styles.actionCount}>{post.commentCount}</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity style={styles.actionButton} onPress={onShare}>
-          <Text style={styles.actionIcon}>🔗</Text>
+        <View style={styles.actionsLeft}>
+          <TouchableOpacity onPress={handleLike} style={styles.actionBtn}>
+            <Animated.View style={heartStyle}>
+              <Ionicons
+                name={liked ? 'heart' : 'heart-outline'}
+                size={26}
+                color={liked ? COLORS.accent : COLORS.textSecondary}
+              />
+            </Animated.View>
+            <Text style={[styles.actionCount, liked && { color: COLORS.accent }]}>
+              {likeCount}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={onComment} style={styles.actionBtn}>
+            <Ionicons name="chatbubble-outline" size={24} color={COLORS.textSecondary} />
+            <Text style={styles.actionCount}>{post.commentCount}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.actionBtn}>
+            <Ionicons name="paper-plane-outline" size={24} color={COLORS.textSecondary} />
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity>
+          <Ionicons name="bookmark-outline" size={24} color={COLORS.textSecondary} />
         </TouchableOpacity>
       </View>
-      
-      {/* Content */}
-      <View style={styles.content}>
-        <Text style={styles.title} numberOfLines={2}>
-          {post.title}
-        </Text>
-        {post.description && (
-          <Text style={styles.description} numberOfLines={3}>
-            {post.description}
-          </Text>
-        )}
+
+      {/* ── Caption ── */}
+      <View style={styles.caption}>
+        <Text style={styles.title} numberOfLines={2}>{post.title}</Text>
+        {post.description ? (
+          <Text style={styles.description} numberOfLines={2}>{post.description}</Text>
+        ) : null}
         <Text style={styles.time}>{formatRelativeTime(post.createdAt)}</Text>
       </View>
     </View>
-  );
+  )
 }
 
-export default memo(PostCard, (prev, next) => {
-  return (
-    prev.post.id === next.post.id &&
-    prev.post.likeCount === next.post.likeCount &&
-    prev.post.commentCount === next.post.commentCount &&
-    prev.post.isLiked === next.post.isLiked
-  );
-});
+export default memo(PostCard, (p, n) =>
+  p.post.id === n.post.id &&
+  p.post.likeCount === n.post.likeCount &&
+  p.post.isLiked === n.post.isLiked
+)
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#FFFFFF',
-    marginBottom: 16,
-    borderRadius: 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+  card: {
+    backgroundColor: COLORS.bgCard,
+    marginBottom: SPACE.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.divider,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
   },
   avatar: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F0F0F0',
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.border,
+    borderWidth: 2,
+    borderColor: COLORS.accent,
   },
-  headerText: {
-    flex: 1,
-    marginLeft: 12,
-  },
+  headerMeta: { flex: 1, marginLeft: SPACE.md },
   displayName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#2C3E50',
+    fontSize: FONT.md,
+    fontWeight: WEIGHT.semibold,
+    color: COLORS.textPrimary,
   },
   username: {
-    fontSize: 13,
-    color: '#7F8C8D',
-    marginTop: 2,
+    fontSize: FONT.sm,
+    color: COLORS.textSecondary,
+    marginTop: 1,
   },
-  categoryBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+  catBadge: {
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
   },
-  categoryText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '600',
+  catText: {
+    fontSize: FONT.xs,
+    fontWeight: WEIGHT.semibold,
   },
   media: {
-    width: SCREEN_WIDTH - 32,
-    height: SCREEN_WIDTH - 32,
-    backgroundColor: '#F0F0F0',
-  },
-  mediaError: {
-    width: SCREEN_WIDTH - 32,
-    height: SCREEN_WIDTH - 32,
-    backgroundColor: '#F8F9FA',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  mediaErrorText: {
-    color: '#95A5A6',
-    fontSize: 14,
+    width: W,
+    height: MEDIA_H,
+    backgroundColor: COLORS.border,
   },
   actions: {
     flexDirection: 'row',
-    padding: 12,
-    gap: 20,
-  },
-  actionButton: {
-    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 6,
+    paddingHorizontal: SPACE.lg,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.sm,
   },
-  actionIcon: {
-    fontSize: 22,
-  },
-  likedIcon: {
-    // Emoji renk değişimi için ek stil
-  },
+  actionsLeft: { flexDirection: 'row', gap: SPACE.lg },
+  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   actionCount: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#2C3E50',
+    fontSize: FONT.sm,
+    color: COLORS.textSecondary,
+    fontWeight: WEIGHT.medium,
   },
-  content: {
-    paddingHorizontal: 12,
-    paddingBottom: 16,
+  caption: {
+    paddingHorizontal: SPACE.lg,
+    paddingBottom: SPACE.lg,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#2C3E50',
-    marginBottom: 4,
+    fontSize: FONT.md,
+    fontWeight: WEIGHT.semibold,
+    color: COLORS.textPrimary,
+    marginBottom: 3,
   },
   description: {
-    fontSize: 14,
-    color: '#5D6D7E',
-    lineHeight: 20,
-    marginBottom: 8,
+    fontSize: FONT.sm,
+    color: COLORS.textSecondary,
+    lineHeight: 19,
   },
   time: {
-    fontSize: 12,
-    color: '#95A5A6',
+    fontSize: FONT.xs,
+    color: COLORS.textMuted,
+    marginTop: SPACE.xs,
   },
-});
+})

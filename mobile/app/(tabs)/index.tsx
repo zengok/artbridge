@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef } from 'react'
 import {
   View,
   Text,
@@ -6,111 +6,132 @@ import {
   FlatList,
   ActivityIndicator,
   RefreshControl,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, router } from 'expo-router';
-import { postService } from '../../services/post.service';
-import { Post } from '../../types';
-import PostCard from '../../components/PostCard';
-import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { CommentSheet } from '../../components/CommentSheet';
-import PostCardSkeleton from '../../components/PostCardSkeleton';
-import EmptyState from '../../components/ui/EmptyState';
-import ErrorState from '../../components/ui/ErrorState';
+  TouchableOpacity,
+  StatusBar,
+} from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { useFocusEffect, router } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons'
+import { BottomSheetModal } from '@gorhom/bottom-sheet'
+import { postService } from '../../services/post.service'
+import { Post } from '../../types'
+import PostCard from '../../components/PostCard'
+import { CommentSheet } from '../../components/CommentSheet'
+import PostCardSkeleton from '../../components/PostCardSkeleton'
+import EmptyState from '../../components/ui/EmptyState'
+import ErrorState from '../../components/ui/ErrorState'
+import { COLORS, FONT, WEIGHT, SPACE, SAFE_BOTTOM } from '../../constants/theme'
 
 export default function FeedScreen() {
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  
-  const commentSheetRef = useRef<BottomSheetModal>(null);
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [posts, setPosts] = useState<Post[]>([])
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [hasMore, setHasMore] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const commentSheetRef = useRef<BottomSheetModal>(null)
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null)
 
   const handleOpenComments = (postId: string) => {
-    setSelectedPostId(postId);
-    commentSheetRef.current?.present();
-  };
-  
+    setSelectedPostId(postId)
+    commentSheetRef.current?.present()
+  }
+
   const loadFeed = async (refresh = false) => {
     try {
       if (refresh) {
-        setRefreshing(true);
+        setRefreshing(true)
       } else if (posts.length === 0) {
-        setLoading(true);
+        setLoading(true)
       }
-      
-      const result = await postService.getFeed();
-      setPosts(result.data);
-      setNextCursor(result.nextCursor);
-      setHasMore(result.hasMore);
-      setError(null);
-    } catch (err: any) {
-      console.error('[FEED] Load error:', err);
-      setError(err.message || 'Feed yüklenemedi');
+      const result = await postService.getFeed()
+      setPosts(result.data)
+      setNextCursor(result.nextCursor)
+      setHasMore(result.hasMore)
+      setError(null)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Feed yüklenemedi'
+      setError(msg)
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      setLoading(false)
+      setRefreshing(false)
     }
-  };
-  
+  }
+
   const loadMore = async () => {
-    if (!hasMore || loadingMore || !nextCursor) return;
-    
+    if (!hasMore || loadingMore || !nextCursor) return
     try {
-      setLoadingMore(true);
-      const result = await postService.getFeed(nextCursor);
-      setPosts((prev) => [...prev, ...result.data]);
-      setNextCursor(result.nextCursor);
-      setHasMore(result.hasMore);
-    } catch (error) {
-      console.error('[FEED] Load more error:', error);
+      setLoadingMore(true)
+      const result = await postService.getFeed(nextCursor)
+      setPosts((prev) => [...prev, ...result.data])
+      setNextCursor(result.nextCursor)
+      setHasMore(result.hasMore)
+    } catch {
+      // sessizce geç
     } finally {
-      setLoadingMore(false);
+      setLoadingMore(false)
     }
-  };
-  
+  }
+
   useFocusEffect(
     useCallback(() => {
-      loadFeed();
+      loadFeed()
     }, [])
-  );
-  
+  )
+
+  const Header = (
+    <View style={styles.feedHeader}>
+      <Text style={styles.logo}>artbridge</Text>
+      <View style={styles.headerActions}>
+        <TouchableOpacity onPress={() => router.push('/notifications' as any)}>
+          <Ionicons name="notifications-outline" size={24} color={COLORS.textPrimary} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  )
+
   if (error && posts.length === 0) {
-    return <ErrorState message={error} onRetry={() => { setError(null); loadFeed(); }} />;
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+        {Header}
+        <ErrorState message={error} onRetry={() => { setError(null); loadFeed() }} />
+      </SafeAreaView>
+    )
   }
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.logo}>🎨 ArtBridge</Text>
-        </View>
-        <View style={{ padding: 16 }}>
-          <PostCardSkeleton />
-          <PostCardSkeleton />
-          <PostCardSkeleton />
-        </View>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+        {Header}
+        <PostCardSkeleton />
+        <PostCardSkeleton />
+        <PostCardSkeleton />
       </SafeAreaView>
-    );
+    )
   }
-  
+
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.logo}>🎨 ArtBridge</Text>
-      </View>
-      
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+
       <FlatList
         data={posts}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <PostCard post={item} onComment={() => handleOpenComments(item.id)} />}
+        renderItem={({ item }) => (
+          <PostCard
+            post={item}
+            onComment={() => handleOpenComments(item.id)}
+          />
+        )}
+        ListHeaderComponent={Header}
+        stickyHeaderIndices={[0]}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        removeClippedSubviews={true}
+        removeClippedSubviews
         maxToRenderPerBatch={10}
         initialNumToRender={5}
         windowSize={10}
@@ -118,7 +139,8 @@ export default function FeedScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadFeed(true)}
-            tintColor="#1A5276"
+            tintColor={COLORS.accent}
+            colors={[COLORS.accent]}
           />
         }
         onEndReached={loadMore}
@@ -135,71 +157,53 @@ export default function FeedScreen() {
         ListFooterComponent={
           loadingMore ? (
             <View style={styles.footer}>
-              <ActivityIndicator color="#1A5276" />
+              <ActivityIndicator color={COLORS.accent} />
             </View>
           ) : null
         }
       />
-      
+
       <CommentSheet
         ref={commentSheetRef}
         postId={selectedPostId}
         onCommentAdded={() => loadFeed(true)}
       />
     </SafeAreaView>
-  );
+  )
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: COLORS.bg,
   },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
+  feedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+    backgroundColor: COLORS.bg,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: COLORS.divider,
   },
   logo: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#1A5276',
+    fontSize: FONT.xxl,
+    fontWeight: WEIGHT.heavy,
+    color: COLORS.accent,
+    letterSpacing: -0.5,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
   },
   listContent: {
-    padding: 16,
+    paddingBottom: 60 + SAFE_BOTTOM + SPACE.lg,
     flexGrow: 1,
   },
-  centerContent: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 80,
-  },
-  emptyIcon: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#2C3E50',
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#7F8C8D',
-    textAlign: 'center',
-    paddingHorizontal: 40,
-    lineHeight: 20,
-  },
   footer: {
-    paddingVertical: 20,
+    paddingVertical: SPACE.xl,
+    alignItems: 'center',
   },
-});
+})

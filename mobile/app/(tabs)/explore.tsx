@@ -1,229 +1,335 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react'
 import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  Image,
-  TouchableOpacity,
-  ActivityIndicator,
-  Dimensions,
-  ScrollView,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
-import { postService } from '../../services/post.service';
-import { Post, CATEGORIES, ArtCategory } from '../../types';
+  View, Text, StyleSheet, FlatList, TouchableOpacity,
+  ScrollView, Dimensions, StatusBar, TextInput,
+} from 'react-native'
+import { Image } from 'expo-image'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { useFocusEffect, router } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons'
+import { postService } from '../../services/post.service'
+import { Post, CATEGORIES, ArtCategory } from '../../types'
+import { COLORS, FONT, WEIGHT, SPACE, RADIUS, SAFE_BOTTOM } from '../../constants/theme'
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const GRID_ITEM_SIZE = (SCREEN_WIDTH - 48) / 2;
+const { width: W } = Dimensions.get('window')
+const GAP = 2
+const GRID_SIZE = (W - GAP) / 2
+
+// Skeleton placeholder
+function GridSkeleton() {
+  return (
+    <View style={styles.grid}>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <View key={i} style={[styles.gridItem, styles.skeleton]} />
+      ))}
+    </View>
+  )
+}
 
 export default function ExploreScreen() {
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState<ArtCategory | null>(null);
-  
+  const [posts, setPosts] = useState<Post[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedCategory, setSelectedCategory] = useState<ArtCategory | null>(null)
+  const [sortByRanking, setSortByRanking] = useState(false)
+
   const loadPosts = async (category?: ArtCategory | null) => {
     try {
-      setLoading(true);
-      const result = await postService.getExplore(category || undefined);
-      setPosts(result.data);
+      setLoading(true)
+      const result = await postService.getExplore(category ?? undefined)
+      setPosts(result.data)
     } catch (error) {
-      console.error('[EXPLORE] Load error:', error);
+      console.error('[EXPLORE]', error)
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
-  
+  }
+
   useFocusEffect(
     useCallback(() => {
-      loadPosts(selectedCategory);
+      loadPosts(selectedCategory)
     }, [selectedCategory])
-  );
-  
+  )
+
+  const handleCategorySelect = (cat: ArtCategory | null) => {
+    setSelectedCategory(cat)
+  }
+
+  const catColor = (value: string) =>
+    (COLORS[value as keyof typeof COLORS] as string) ?? COLORS.textMuted
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+
+      {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Keşfet</Text>
+        <TouchableOpacity
+          style={[styles.rankingBtn, sortByRanking && styles.rankingBtnActive]}
+          onPress={() => setSortByRanking((v) => !v)}
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name="podium-outline"
+            size={18}
+            color={sortByRanking ? COLORS.gold : COLORS.textSecondary}
+          />
+          <Text style={[styles.rankingText, sortByRanking && styles.rankingTextActive]}>
+            Sıralama
+          </Text>
+        </TouchableOpacity>
       </View>
-      
-      {/* Kategori Filtreleri */}
+
+      {/* Search bar (görsel) */}
+      <View style={styles.searchWrap}>
+        <Ionicons name="search-outline" size={17} color={COLORS.textMuted} style={styles.searchIcon} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Sanat eseri, sanatçı ara..."
+          placeholderTextColor={COLORS.textMuted}
+          editable={false}
+          pointerEvents="none"
+        />
+      </View>
+
+      {/* Category chips */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filtersContainer}
-        style={styles.filtersScroll}
+        contentContainerStyle={styles.chipsContent}
+        style={styles.chipsScroll}
       >
         <TouchableOpacity
-          style={[
-            styles.filterChip,
-            !selectedCategory && styles.filterChipActive,
-          ]}
-          onPress={() => setSelectedCategory(null)}
+          style={[styles.chip, !selectedCategory && styles.chipAllActive]}
+          onPress={() => handleCategorySelect(null)}
         >
-          <Text
-            style={[
-              styles.filterChipText,
-              !selectedCategory && styles.filterChipTextActive,
-            ]}
-          >
+          <Text style={[styles.chipText, !selectedCategory && styles.chipTextActive]}>
             Tümü
           </Text>
         </TouchableOpacity>
-        
-        {CATEGORIES.map((cat) => (
-          <TouchableOpacity
-            key={cat.value}
-            style={[
-              styles.filterChip,
-              selectedCategory === cat.value && {
-                backgroundColor: cat.color,
-                borderColor: cat.color,
-              },
-            ]}
-            onPress={() => setSelectedCategory(cat.value)}
-          >
-            <Text
+
+        {CATEGORIES.map((cat) => {
+          const active = selectedCategory === cat.value
+          const color = catColor(cat.value)
+          return (
+            <TouchableOpacity
+              key={cat.value}
               style={[
-                styles.filterChipText,
-                selectedCategory === cat.value && styles.filterChipTextActive,
+                styles.chip,
+                active && { backgroundColor: color + '22', borderColor: color },
               ]}
+              onPress={() => handleCategorySelect(cat.value)}
             >
-              {cat.icon} {cat.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+              <Text style={styles.chipIcon}>{cat.icon}</Text>
+              <Text style={[styles.chipText, active && { color, fontWeight: WEIGHT.semibold }]}>
+                {cat.label}
+              </Text>
+            </TouchableOpacity>
+          )
+        })}
       </ScrollView>
-      
+
+      {/* Grid */}
       {loading ? (
-        <View style={styles.centerContent}>
-          <ActivityIndicator size="large" color="#1A5276" />
+        <ScrollView>
+          <GridSkeleton />
+        </ScrollView>
+      ) : posts.length === 0 ? (
+        <View style={styles.empty}>
+          <Ionicons name="search-outline" size={48} color={COLORS.textMuted} />
+          <Text style={styles.emptyText}>Bu kategoride gönderi yok</Text>
         </View>
       ) : (
         <FlatList
           data={posts}
           keyExtractor={(item) => item.id}
           numColumns={2}
-          contentContainerStyle={styles.gridContent}
-          columnWrapperStyle={styles.gridRow}
+          columnWrapperStyle={styles.row}
+          contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (
-            <TouchableOpacity style={styles.gridItem}>
+            <TouchableOpacity
+              style={styles.gridItem}
+              onPress={() => router.push(`/post/${item.id}`)}
+              activeOpacity={0.85}
+            >
               <Image
-                source={{ uri: item.thumbnailUrl || item.mediaUrls[0] }}
-                style={styles.gridImage}
+                source={{ uri: item.thumbnailUrl || item.mediaUrls?.[0] }}
+                style={styles.gridThumb}
+                contentFit="cover"
+                transition={200}
               />
               <View style={styles.gridOverlay}>
-                <Text style={styles.gridLikes}>❤️ {item.likeCount}</Text>
+                <Ionicons name="heart" size={11} color={COLORS.accent} />
+                <Text style={styles.gridLikes}>{item.likeCount}</Text>
               </View>
             </TouchableOpacity>
           )}
-          ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>🔍</Text>
-              <Text style={styles.emptyText}>
-                Bu kategoride henüz gönderi yok
-              </Text>
-            </View>
-          }
         />
       )}
     </SafeAreaView>
-  );
+  )
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: { fontSize: 24, fontWeight: '700', color: '#2C3E50' },
-  filtersScroll: {
-    maxHeight: 60,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  filtersContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#F8F9FA',
-    marginRight: 8,
-  },
-  filterChipActive: {
-    backgroundColor: '#1A5276',
-    borderColor: '#1A5276',
-  },
-  filterChipText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#2C3E50',
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  centerContent: {
+  container: {
     flex: 1,
-    justifyContent: 'center',
+    backgroundColor: COLORS.bg,
+  },
+
+  // Header
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+  },
+  headerTitle: {
+    fontSize: FONT.xxl,
+    fontWeight: WEIGHT.heavy,
+    color: COLORS.textPrimary,
+  },
+  rankingBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.xs,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.xs + 2,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  rankingBtnActive: {
+    borderColor: COLORS.gold,
+    backgroundColor: COLORS.gold + '18',
+  },
+  rankingText: {
+    fontSize: FONT.sm,
+    color: COLORS.textSecondary,
+    fontWeight: WEIGHT.medium,
+  },
+  rankingTextActive: {
+    color: COLORS.gold,
+    fontWeight: WEIGHT.semibold,
+  },
+
+  // Search
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: SPACE.lg,
+    marginBottom: SPACE.md,
+    backgroundColor: COLORS.bgInput,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACE.md,
+    height: 40,
+  },
+  searchIcon: {
+    marginRight: SPACE.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: FONT.sm,
+    color: COLORS.textPrimary,
+  },
+
+  // Chips
+  chipsScroll: {
+    maxHeight: 52,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.divider,
+  },
+  chipsContent: {
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    gap: SPACE.sm,
     alignItems: 'center',
   },
-  gridContent: {
-    padding: 16,
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.xs,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bgCard,
   },
-  gridRow: {
-    gap: 16,
-    marginBottom: 16,
+  chipAllActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  chipIcon: {
+    fontSize: 13,
+  },
+  chipText: {
+    fontSize: FONT.sm,
+    color: COLORS.textSecondary,
+    fontWeight: WEIGHT.medium,
+  },
+  chipTextActive: {
+    color: COLORS.textOnAccent,
+    fontWeight: WEIGHT.semibold,
+  },
+
+  // Grid
+  listContent: {
+    paddingBottom: 60 + SAFE_BOTTOM,
+  },
+  row: {
+    gap: GAP,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GAP,
   },
   gridItem: {
-    width: GRID_ITEM_SIZE,
-    height: GRID_ITEM_SIZE,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#F0F0F0',
+    width: GRID_SIZE,
+    height: GRID_SIZE,
+    backgroundColor: COLORS.border,
   },
-  gridImage: {
+  gridThumb: {
     width: '100%',
     height: '100%',
   },
   gridOverlay: {
     position: 'absolute',
-    bottom: 8,
-    left: 8,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
+    bottom: SPACE.sm,
+    left: SPACE.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.bgOverlay,
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
   },
   gridLikes: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: FONT.xs,
+    color: COLORS.textPrimary,
+    fontWeight: WEIGHT.semibold,
   },
-  emptyContainer: {
+
+  // Skeleton
+  skeleton: {
+    backgroundColor: COLORS.bgCard,
+    opacity: 0.6,
+  },
+
+  // Empty
+  empty: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 80,
-  },
-  emptyIcon: {
-    fontSize: 48,
-    marginBottom: 12,
+    gap: SPACE.md,
   },
   emptyText: {
-    fontSize: 14,
-    color: '#7F8C8D',
+    fontSize: FONT.md,
+    color: COLORS.textMuted,
   },
-});
+})

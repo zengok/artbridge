@@ -1,6 +1,15 @@
 import { Request, Response } from 'express';
+import { ArtCategory } from '@prisma/client';
 import { postService } from '../services/post.service';
 import { createPostSchema } from '../validators/post.validator';
+
+// Safely coerce req.query value (string | string[] | ParsedQs) → string | undefined
+const qs = (v: unknown): string | undefined =>
+  typeof v === 'string' ? v : Array.isArray(v) ? (v[0] as string) : undefined;
+
+// Safely coerce req.params value (string | string[]) → string
+const ps = (v: string | string[]): string =>
+  Array.isArray(v) ? v[0] : v;
 
 export const postController = {
   // POST /api/v1/posts
@@ -8,14 +17,14 @@ export const postController = {
     try {
       const userId = (req as any).user.userId;
       const data = createPostSchema.parse(req.body);
-      
+
       const post = await postService.createPost({
         userId,
         ...data,
         description: data.description || undefined,
         thumbnailUrl: data.thumbnailUrl || undefined,
       });
-      
+
       res.status(201).json({
         success: true,
         data: { post },
@@ -34,16 +43,15 @@ export const postController = {
       });
     }
   },
-  
+
   // GET /api/v1/posts/feed
   async getFeed(req: Request, res: Response) {
     try {
       const userId = (req as any).user?.userId;
-      const cursor = req.query.cursor as string | undefined;
-      const limit = parseInt(String(req.query.limit)) || 20;
-      const cursorStr = cursor ? String(cursor) : undefined;
-      const result = await postService.getFeed({ userId, cursor: cursorStr, limit });
-      
+      const cursor = qs(req.query.cursor);
+      const limit = parseInt(qs(req.query.limit) ?? '20') || 20;
+      const result = await postService.getFeed({ userId, cursor, limit });
+
       res.json({
         success: true,
         data: result,
@@ -56,16 +64,16 @@ export const postController = {
       });
     }
   },
-  
+
   // GET /api/v1/posts/explore
   async getExplore(req: Request, res: Response) {
     try {
-      const category = req.query.category as any;
-      const cursor = req.query.cursor ? String(req.query.cursor) : undefined;
-      const limit = parseInt(String(req.query.limit)) || 20;
-      
-      const result = await postService.getExplore({ category, cursor, limit });
-      
+      const category = qs(req.query.category);
+      const cursor = qs(req.query.cursor);
+      const limit = parseInt(qs(req.query.limit) ?? '20') || 20;
+
+      const result = await postService.getExplore({ category: category as ArtCategory | undefined, cursor, limit });
+
       res.json({
         success: true,
         data: result,
@@ -78,20 +86,20 @@ export const postController = {
       });
     }
   },
-  
+
   // GET /api/v1/posts/:id
   async getPostById(req: Request, res: Response) {
     try {
       const userId = (req as any).user?.userId;
-      const post = await postService.getPostById(req.params.id as string, userId);
-      
+      const post = await postService.getPostById(ps(req.params.id), userId);
+
       if (!post) {
         return res.status(404).json({
           success: false,
           error: 'Gönderi bulunamadı',
         });
       }
-      
+
       res.json({
         success: true,
         data: { post },
@@ -104,13 +112,13 @@ export const postController = {
       });
     }
   },
-  
+
   // DELETE /api/v1/posts/:id
   async deletePost(req: Request, res: Response) {
     try {
       const userId = (req as any).user.userId;
-      await postService.deletePost(req.params.id as string, userId);
-      
+      await postService.deletePost(ps(req.params.id), userId);
+
       res.json({
         success: true,
         message: 'Gönderi silindi',
@@ -123,16 +131,16 @@ export const postController = {
       });
     }
   },
-  
+
   // GET /api/v1/users/:userId/posts
   async getUserPosts(req: Request, res: Response) {
     try {
-      const userId = req.params.userId as string;
-      const cursor = req.query.cursor as string | undefined;
-      const limit = parseInt(req.query.limit as string) || 20;
-      
+      const userId = ps(req.params.userId);
+      const cursor = qs(req.query.cursor);
+      const limit = parseInt(qs(req.query.limit) ?? '20') || 20;
+
       const result = await postService.getUserPosts(userId, cursor, limit);
-      
+
       res.json({
         success: true,
         data: result,

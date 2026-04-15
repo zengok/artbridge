@@ -7,7 +7,7 @@ export const DEV_CONFIG = {
    * true  → Kayıt/giriş ekranları atlanır, uygulama direkt (tabs)'a açılır.
    * false → Normal auth akışı çalışır (production davranışı).
    */
-  BYPASS_AUTH: true,
+  BYPASS_AUTH: false,
 
   /**
    * BYPASS_AUTH aktifken kullanılacak sahte kullanıcı verisi.
