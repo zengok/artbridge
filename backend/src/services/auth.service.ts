@@ -8,11 +8,8 @@ import {
   sendWelcomeEmail,
 } from './email.service'
 import logger from '../utils/logger'
-import { env } from '../config/env'
-
-// Development ortamında e-posta ayarı yapılmamışsa doğrulama atlanır
-const IS_DEV_WITHOUT_EMAIL =
-  env.nodeEnv === 'development' && (!env.emailHost || env.emailHost === '')
+// E-posta doğrulaması deaktif — tüm kayıtlar otomatik doğrulanır
+const IS_DEV_WITHOUT_EMAIL = true
 
 // ─── Error class ─────────────────────────────────────────────────────────────
 
@@ -289,23 +286,48 @@ export class AuthService {
     displayName: string
     photo?: string
   }) {
-    const existing = await prisma.user.findUnique({ where: { email: profile.email } })
+    // 1. Önce googleId ile ara
+    const byGoogleId = await prisma.user.findUnique({
+      where: { googleId: profile.id },
+      select: SAFE_USER_FIELDS,
+    })
+    if (byGoogleId) return byGoogleId
 
-    if (existing) {
+    // 2. Aynı e-posta ile kayıtlı hesap var mı?
+    const byEmail = await prisma.user.findUnique({
+      where: { email: profile.email },
+    })
+
+    if (byEmail) {
+      // E-posta eşleşti — googleId'yi bağla ve avatarı güncelle
       return prisma.user.update({
-        where: { id: existing.id },
-        data: { avatarUrl: profile.photo ?? existing.avatarUrl },
+        where: { id: byEmail.id },
+        data: {
+          googleId: profile.id,
+          authProvider: 'GOOGLE',
+          avatarUrl: byEmail.avatarUrl ?? profile.photo ?? null,
+          isVerified: true,
+        },
         select: SAFE_USER_FIELDS,
       })
     }
 
-    const username = `g_${profile.id}`.slice(0, 30)
+    // 3. Yeni kullanıcı oluştur
+    // Benzersiz kullanıcı adı üret
+    const baseUsername = profile.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 20)
+    let username = baseUsername
+    let attempt = 0
+    while (await prisma.user.findUnique({ where: { username } })) {
+      attempt++
+      username = `${baseUsername}${attempt}`.slice(0, 20)
+    }
 
     const user = await prisma.user.create({
       data: {
         email: profile.email,
-        displayName: profile.displayName,
+        displayName: profile.displayName || profile.email.split('@')[0],
         username,
+        googleId: profile.id,
         avatarUrl: profile.photo ?? null,
         authProvider: 'GOOGLE',
         isVerified: true,
@@ -318,6 +340,44 @@ export class AuthService {
     )
 
     return user
+  }
+
+  /** Called by mobile app: verifies Google ID token, returns JWT tokens */
+  async signInWithGoogleToken(idToken: string) {
+    // Google tokeninfo endpoint ile doğrula (ek paket gerekmez)
+    const tokenInfoUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+    const tokenInfoRes = await fetch(tokenInfoUrl)
+
+    if (!tokenInfoRes.ok) {
+      throw new AppError('Geçersiz Google token', 401)
+    }
+
+    const tokenInfo = await tokenInfoRes.json() as {
+      sub?: string
+      email?: string
+      name?: string
+      picture?: string
+      aud?: string
+      error_description?: string
+    }
+
+    if (!tokenInfo.sub || !tokenInfo.email) {
+      throw new AppError('Google token doğrulanamadı', 401)
+    }
+
+    const user = await this.findOrCreateGoogleUser({
+      id: tokenInfo.sub,
+      email: tokenInfo.email,
+      displayName: tokenInfo.name ?? tokenInfo.email.split('@')[0],
+      photo: tokenInfo.picture,
+    })
+
+    const accessToken = generateAccessToken(user.id, user.role)
+    const refreshToken = generateRefreshToken(user.id)
+
+    await prisma.user.update({ where: { id: user.id }, data: { refreshToken } })
+
+    return { user, accessToken, refreshToken }
   }
 }
 

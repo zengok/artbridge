@@ -16,12 +16,14 @@ model User {
   username                String           @unique @db.VarChar(50)
   bio                     String?
   avatarUrl               String?          @db.VarChar(500)
-  artCategories           ArtCategory[]
+  artCategories           ArtCategory[]    @default([])
   role                    UserRole         @default(USER)
   authProvider            AuthProvider     @default(EMAIL)
+  googleId   String?  @unique @db.VarChar(100)
   isVerified              Boolean          @default(false)
   isActive                Boolean          @default(true)
   notificationPreferences Json             @default("{\"likes\": true, \"shares\": true, \"system\": true, \"follows\": true, \"comments\": true, \"rankings\": true}")
+  privacySettings         Json             @default("{\"isPrivateAccount\": false, \"requireFollowApproval\": false, \"whoCanMessage\": \"everyone\", \"showActivityStatus\": true, \"showReadReceipts\": true, \"allowTagging\": true, \"allowComments\": \"everyone\", \"showInSuggestions\": true}")
   termsAcceptedAt         DateTime?
   privacyAcceptedAt       DateTime?
   createdAt               DateTime         @default(now())
@@ -34,14 +36,21 @@ model User {
   refreshToken            String?          @db.VarChar(512)
   comments                Comment[]
   deviceTokens            DeviceToken[]
-  following               Follow[]         @relation("follower")
-  followers               Follow[]         @relation("following")
+  following               Follow[]                  @relation("follower")
+  followers               Follow[]                  @relation("following")
   likes                   Like[]
   rankings                MonthlyRanking[]
-  actorNotifications      Notification[]   @relation("NotificationActor")
+  actorNotifications      Notification[]            @relation("NotificationActor")
   notifications           Notification[]
   posts                   Post[]
   reports                 Report[]
+  shares                  Share[]
+  savedPosts              SavedPost[]
+  stories                 Story[]
+  storyViews              StoryView[]
+  conversationParticipants ConversationParticipant[]
+  sentMessages            Message[]
+  videoUploads            VideoUpload[]
 
   @@index([username])
   @@index([createdAt(sort: Desc)])
@@ -62,31 +71,47 @@ model DeviceToken {
 }
 
 model Post {
-  id           String           @id @default(uuid())
-  userId       String
-  category     ArtCategory
-  title        String           @db.VarChar(200)
-  description  String?
-  mediaUrls    Json             @default("[]")
-  thumbnailUrl String?          @db.VarChar(500)
-  likeCount    Int              @default(0)
-  commentCount Int              @default(0)
-  shareCount   Int              @default(0)
-  isActive     Boolean          @default(true)
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-  mediaType    String           @default("image") @db.VarChar(20)
-  comments     Comment[]
-  likes        Like[]
-  rankings     MonthlyRanking[]
-  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reports      Report[]
+  id               String           @id @default(uuid())
+  userId           String
+  category         ArtCategory
+  title            String           @db.VarChar(200)
+  description      String?
+  mediaUrls        Json             @default("[]")
+  thumbnailUrl     String?          @db.VarChar(500)
+  likeCount        Int              @default(0)
+  commentCount     Int              @default(0)
+  shareCount       Int              @default(0)
+  viewCount        Int              @default(0)
+  isActive         Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  mediaType        String           @default("image") @db.VarChar(20)
+  // Video metadata
+  videoDuration    Float?                               // saniye cinsinden süre
+  videoWidth       Int?                                 // piksel genişlik
+  videoHeight      Int?                                 // piksel yükseklik
+  videoAspectRatio String?          @db.VarChar(20)    // "16:9", "9:16", "1:1" vb.
+  audioEnabled     Boolean?         @default(true)     // yükleme ekranında ses açık/kapalı
+  videoFileKey     String?          @db.VarChar(500)   // S3 anahtarı (silme için)
+  thumbnailFileKey String?          @db.VarChar(500)   // S3 thumbnail anahtarı
+  processingStatus VideoStatus      @default(READY)    // video işlem durumu
+  contentType      String           @default("POST") @db.VarChar(20) // "POST" | "REEL"
+  comments         Comment[]
+  likes            Like[]
+  rankings         MonthlyRanking[]
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports          Report[]
+  shares           Share[]
+  savedBy          SavedPost[]
+  videoUploads     VideoUpload[]
 
   @@index([category, likeCount(sort: Desc)])
   @@index([category, isActive, createdAt(sort: Desc)])
   @@index([userId, isActive])
   @@index([userId, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
+  @@index([processingStatus])
+  @@index([contentType, isActive, createdAt(sort: Desc)])
 }
 
 model Like {
@@ -161,9 +186,12 @@ model Report {
   details    String?
   status     String   @default("PENDING") @db.VarChar(20)
   createdAt  DateTime @default(now())
-  comment    Comment? @relation(fields: [commentId], references: [id])
-  post       Post?    @relation(fields: [postId], references: [id])
-  reporter   User     @relation(fields: [reporterId], references: [id])
+  comment    Comment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
+  post       Post?    @relation(fields: [postId], references: [id], onDelete: SetNull)
+  reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([reporterId])
+  @@index([status, createdAt(sort: Desc)])
 }
 
 model MonthlyRanking {
@@ -179,11 +207,107 @@ model MonthlyRanking {
   totalComments Int         @default(0)
   totalShares   Int         @default(0)
   createdAt     DateTime    @default(now())
-  post          Post        @relation(fields: [postId], references: [id])
-  user          User        @relation(fields: [userId], references: [id])
+  post          Post        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([category, month, year, rank])
   @@index([category, year, month])
+  @@index([userId])
+  @@index([postId])
+}
+
+model Share {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String
+  platform  String   @default("internal") @db.VarChar(30)
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model SavedPost {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model Story {
+  id        String      @id @default(uuid())
+  userId    String
+  mediaUrl  String      @db.VarChar(500)
+  mediaType String      @default("image") @db.VarChar(20)
+  caption   String?     @db.VarChar(500)
+  expiresAt DateTime
+  viewCount Int         @default(0)
+  isActive  Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  views     StoryView[]
+
+  @@index([userId, isActive, expiresAt])
+  @@index([expiresAt])
+}
+
+model StoryView {
+  id        String   @id @default(uuid())
+  storyId   String
+  userId    String
+  createdAt DateTime @default(now())
+  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([storyId, userId])
+  @@index([storyId])
+}
+
+model Conversation {
+  id            String                   @id @default(uuid())
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+  lastMessage   String?
+  lastMessageAt DateTime?
+  participants  ConversationParticipant[]
+  messages      Message[]
+
+  @@index([lastMessageAt(sort: Desc)])
+}
+
+model ConversationParticipant {
+  id             String       @id @default(uuid())
+  conversationId String
+  userId         String
+  joinedAt       DateTime     @default(now())
+  lastReadAt     DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, conversationId])
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  senderId       String
+  content        String
+  mediaUrl       String?      @db.VarChar(500)
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@index([senderId])
 }
 
 enum AuthProvider {
@@ -206,4 +330,38 @@ enum UserRole {
   USER
   MODERATOR
   ADMIN
+}
+
+enum VideoStatus {
+  PENDING    // yükleme bekleniyor
+  PROCESSING // thumbnail/transcode işleniyor
+  READY      // yayında
+  FAILED     // işlem başarısız
+}
+
+model VideoUpload {
+  id              String      @id @default(uuid())
+  userId          String
+  postId          String?
+  fileKey         String      @db.VarChar(500)   // S3 video anahtarı
+  thumbnailKey    String?     @db.VarChar(500)   // S3 thumbnail anahtarı
+  mimeType        String      @db.VarChar(50)    // video/mp4 vb.
+  fileSizeBytes   BigInt                         // bayt cinsinden boyut
+  durationSeconds Float?                         // saniye cinsinden süre
+  width           Int?                           // piksel genişlik
+  height          Int?                           // piksel yükseklik
+  aspectRatio     String?     @db.VarChar(20)    // "16:9", "9:16", "1:1"
+  audioEnabled    Boolean     @default(true)     // yükleme sırasında ses açık/kapalı
+  status          VideoStatus @default(PENDING)
+  errorMessage    String?                        // FAILED durumunda hata mesajı
+  uploadedAt      DateTime?                      // S3'e yükleme tamamlandı
+  processedAt     DateTime?                      // thumbnail üretildi
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post            Post?       @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([postId])
+  @@index([createdAt(sort: Desc)])
 }

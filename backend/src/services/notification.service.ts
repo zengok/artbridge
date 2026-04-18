@@ -71,8 +71,5 @@ export const notificationService = {
     });
   },
   
-  // Alias for old code
-  async createNotification(data: any) {
-    return this.create(data);
-  }
+
 };

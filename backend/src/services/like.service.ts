@@ -1,5 +1,6 @@
 import prisma from '../config/database';
 import { notificationService } from './notification.service';
+import { cacheService } from './cache.service';
 
 export const likeService = {
   /**
@@ -36,11 +37,12 @@ export const likeService = {
           select: { likeCount: true },
         }),
       ]);
-      
-      return {
-        liked: false,
-        likeCount: result[1].likeCount,
-      };
+
+      // Cache güncelle
+      await cacheService.setUserLikeStatus(userId, postId, false);
+      await cacheService.setLikeCount(postId, result[1].likeCount);
+
+      return { liked: false, likeCount: result[1].likeCount };
     } else {
       // LIKE - beğeni ekle ve sayıyı artır
       const result = await prisma.$transaction([
@@ -53,14 +55,17 @@ export const likeService = {
           select: { likeCount: true },
         }),
       ]);
-      
+
+      // Cache güncelle
+      await cacheService.setUserLikeStatus(userId, postId, true);
+      await cacheService.setLikeCount(postId, result[1].likeCount);
+
       if (post.userId !== userId) {
-        // Aktör bilgisini al
         const actor = await prisma.user.findUnique({
           where: { id: userId },
           select: { displayName: true },
         });
-        
+
         await notificationService.create({
           userId: post.userId,
           actorId: userId,
@@ -70,11 +75,8 @@ export const likeService = {
           referenceId: postId,
         });
       }
-      
-      return {
-        liked: true,
-        likeCount: result[1].likeCount,
-      };
+
+      return { liked: true, likeCount: result[1].likeCount };
     }
   },
   

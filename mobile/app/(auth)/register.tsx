@@ -11,6 +11,7 @@ import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuthStore } from '../../store/authStore'
 import { useToast } from '../../components/ui/ToastManager'
+import { useGoogleAuth } from '../../hooks/useGoogleAuth'
 import AppButton from '../../components/ui/AppButton'
 import AppInput from '../../components/ui/AppInput'
 import SocialButton from '../../components/ui/SocialButton'
@@ -74,6 +75,7 @@ export default function Register() {
   const router = useRouter()
   const { register, isLoading } = useAuthStore()
   const { show: showToast } = useToast()
+  const { signIn: googleSignIn, loading: googleLoading } = useGoogleAuth()
 
   const [displayName, setDisplayName] = useState('')
   const [username, setUsername] = useState('')
@@ -101,11 +103,17 @@ export default function Register() {
 
     try {
       await register({ email: email.trim().toLowerCase(), password, username, displayName: displayName.trim() })
-      Alert.alert(
-        'Doğrulama E-postası Gönderildi 📬',
-        'Hesabınızı etkinleştirmek için gelen kutunuzdaki bağlantıya tıklayın. (Spam klasörünü de kontrol edin)',
-        [{ text: 'Tamam', onPress: () => router.replace('/(auth)/login') }]
-      )
+      // Sunucu token döndürdüyse (otomatik doğrulama aktif) direkt uygulamaya al
+      const { isAuthenticated } = useAuthStore.getState()
+      if (isAuthenticated) {
+        router.replace('/(tabs)')
+      } else {
+        Alert.alert(
+          'Doğrulama E-postası Gönderildi 📬',
+          'Hesabınızı etkinleştirmek için gelen kutunuzdaki bağlantıya tıklayın. (Spam klasörünü de kontrol edin)',
+          [{ text: 'Tamam', onPress: () => router.replace('/(auth)/login') }]
+        )
+      }
     } catch (err) {
       const msg = extractMessage(err)
       if (msg.toLowerCase().includes('e-posta')) {
@@ -232,7 +240,7 @@ export default function Register() {
           <View style={styles.dividerLine} />
         </View>
 
-        <SocialButton onPress={() => showToast('Google girişi yakında aktif olacak', 'info')} />
+        <SocialButton onPress={googleSignIn} loading={googleLoading} />
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Zaten hesabın var mı? </Text>

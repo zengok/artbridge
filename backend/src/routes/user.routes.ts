@@ -7,6 +7,11 @@ const router = Router();
 
 router.get('/me', authenticate, userController.getMyProfile);
 router.put('/me', authenticate, userController.updateProfile);
+router.get('/me/notification-preferences', authenticate, userController.getNotificationPreferences);
+router.put('/me/notification-preferences', authenticate, userController.updateNotificationPreferences);
+router.get('/me/privacy-settings', authenticate, userController.getPrivacySettings);
+router.put('/me/privacy-settings', authenticate, userController.updatePrivacySettings);
+router.get('/search', optionalAuth, userController.searchUsers);  // /:id'den önce!
 router.get('/:id', optionalAuth, userController.getUserProfile);
 router.get('/:userId/posts', postController.getUserPosts);
 router.post('/:id/follow', authenticate, userController.followUser);

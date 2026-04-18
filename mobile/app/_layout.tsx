@@ -1,7 +1,16 @@
 import 'react-native-reanimated'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
+import { useFonts } from 'expo-font'
+import {
+  DMSerifDisplay_400Regular,
+  DMSerifDisplay_400Regular_Italic,
+} from '@expo-google-fonts/dm-serif-display'
+import {
+  DMSans_400Regular,
+  DMSans_500Medium,
+} from '@expo-google-fonts/dm-sans'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -35,13 +44,29 @@ const queryClient = new QueryClient({
 
 function RootLayout() {
   const segments = useSegments()
-  const router = useRouter()
+  const router   = useRouter()
   const { isAuthenticated, isLoading, hydrateFromStorage } = useAuthStore()
 
+  const [fontsLoaded, fontError] = useFonts({
+    'DMSerifDisplay':        DMSerifDisplay_400Regular,
+    'DMSerifDisplay-Italic': DMSerifDisplay_400Regular_Italic,
+    'DMSans':                DMSans_400Regular,
+    'DMSans-Medium':         DMSans_500Medium,
+  })
+
+  const [authReady, setAuthReady] = useState(false)
+
   useEffect(() => {
-    hydrateFromStorage().finally(() => SplashScreen.hideAsync())
+    hydrateFromStorage().finally(() => setAuthReady(true))
     configureNotifications()
   }, [])
+
+  // Hem fontlar hem auth hazır olduğunda splash'ı kaldır
+  useEffect(() => {
+    if ((fontsLoaded || fontError) && authReady) {
+      SplashScreen.hideAsync()
+    }
+  }, [fontsLoaded, fontError, authReady])
 
   useEffect(() => {
     // ─── GELİŞTİRME BYPASS'I ────────────────────────────────────────────────

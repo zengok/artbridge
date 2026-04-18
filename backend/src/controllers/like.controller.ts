@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { likeService } from '../services/like.service';
+import logger from '../utils/logger';
 
 // POST /api/v1/posts/:postId/like
 export async function toggleLike(req: Request, res: Response) {
@@ -14,7 +15,7 @@ export async function toggleLike(req: Request, res: Response) {
       data: result,
     });
   } catch (error: any) {
-    console.error('[TOGGLE LIKE ERROR]', error);
+    logger.error('[TOGGLE LIKE ERROR]', error);
     res.status(400).json({
       success: false,
       error: error.message || 'Beğeni işlemi başarısız',
@@ -35,7 +36,7 @@ export async function getPostLikers(req: Request, res: Response) {
       data: { likers },
     });
   } catch (error) {
-    console.error('[GET LIKERS ERROR]', error);
+    logger.error('[GET LIKERS ERROR]', error);
     res.status(500).json({
       success: false,
       error: 'Beğenenler yüklenemedi',

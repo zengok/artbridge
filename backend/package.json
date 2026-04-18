@@ -13,7 +13,11 @@
     "db:seed": "ts-node prisma/seed.ts",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev"
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:reset": "prisma migrate reset --force",
+    "db:setup": "prisma migrate deploy && ts-node prisma/seed.ts",
+    "db:studio": "prisma studio"
   },
   "keywords": [],
   "author": "",

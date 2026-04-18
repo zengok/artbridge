@@ -127,3 +127,18 @@ export const googleCallbackError = (_req: Request, res: Response) => {
   }
   return sendResponse(res, 500, false, undefined, 'Google ile giriş başarısız')
 }
+
+// ─── POST /auth/google/token (Mobile) ────────────────────────────────────────
+
+export const googleTokenSignIn = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { idToken } = req.body
+    if (!idToken || typeof idToken !== 'string') {
+      return sendResponse(res, 400, false, undefined, 'idToken gereklidir')
+    }
+    const result = await authService.signInWithGoogleToken(idToken)
+    return sendResponse(res, 200, true, result, 'Google girişi başarılı')
+  } catch (err) {
+    handleAppError(err, res, next)
+  }
+}

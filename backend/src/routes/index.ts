@@ -9,6 +9,8 @@ import deviceTokenRoutes from './deviceToken.routes';
 import commentRoutes from './comment.routes';
 import likeRoutes from './like.routes';
 import healthRoutes from './health.routes';
+import storyRoutes from './story.routes';
+import messageRoutes from './message.routes';
 
 const router = Router();
 
@@ -23,5 +25,7 @@ router.use('/rankings', rankingRoutes);
 router.use('/device-tokens', deviceTokenRoutes);
 router.use('/posts/:postId/comments', commentRoutes);
 router.use('/posts/:postId', likeRoutes);
+router.use('/stories', storyRoutes);
+router.use('/messages', messageRoutes);
 
 export default router;

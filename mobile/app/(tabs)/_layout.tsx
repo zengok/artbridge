@@ -1,11 +1,13 @@
 import { Tabs } from 'expo-router'
 import { View, TouchableOpacity, StyleSheet, Platform } from 'react-native'
-import { Ionicons } from '@expo/vector-icons'
-import { BlurView } from 'expo-blur'
-import { COLORS, SAFE_BOTTOM } from '../../constants/theme'
+import { Feather } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
+import HapticTab from '../../components/ui/HapticTab'
+import { colors, typography } from '../../src/theme/tokens'
+import { SAFE_BOTTOM } from '../../constants/theme'
 
-// Ortadaki özel Create butonu
+// ─── Ortadaki özel Create butonu ─────────────────────────────────────────────
+
 function CreateTabButton({ onPress }: { onPress: () => void }) {
   return (
     <TouchableOpacity
@@ -14,11 +16,13 @@ function CreateTabButton({ onPress }: { onPress: () => void }) {
       activeOpacity={0.85}
     >
       <View style={styles.createInner}>
-        <Ionicons name="add" size={28} color="#fff" />
+        <Feather name="plus" size={26} color={colors.cream} />
       </View>
     </TouchableOpacity>
   )
 }
+
+// ─── Layout ───────────────────────────────────────────────────────────────────
 
 export default function TabsLayout() {
   const router = useRouter()
@@ -28,48 +32,38 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: COLORS.tabActive,
-        tabBarInactiveTintColor: COLORS.tabInactive,
-        tabBarShowLabel: false,
-        tabBarBackground: () =>
-          Platform.OS === 'ios' ? (
-            <BlurView
-              intensity={80}
-              tint="dark"
-              style={StyleSheet.absoluteFill}
-            />
-          ) : (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: COLORS.tabBg }]} />
-          ),
+        tabBarActiveTintColor: colors.ink,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarShowLabel: true,
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarButton: (props) => <HapticTab {...props} />,
+        tabBarBackground: () => (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.cream }]} />
+        ),
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
+          title: 'Ana Sayfa',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'home' : 'home-outline'}
-              size={24}
-              color={color}
-            />
+            <Feather name="home" size={focused ? 22 : 20} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="explore"
         options={{
+          title: 'Keşfet',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'compass' : 'compass-outline'}
-              size={24}
-              color={color}
-            />
+            <Feather name="search" size={focused ? 22 : 20} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="create"
         options={{
+          title: '',
           tabBarButton: () => (
             <CreateTabButton onPress={() => router.push('/(tabs)/create')} />
           ),
@@ -78,24 +72,18 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="notifications"
         options={{
+          title: 'Bildirimler',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'notifications' : 'notifications-outline'}
-              size={24}
-              color={color}
-            />
+            <Feather name="bell" size={focused ? 22 : 20} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
+          title: 'Profil',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'person' : 'person-outline'}
-              size={24}
-              color={color}
-            />
+            <Feather name="user" size={focused ? 22 : 20} color={color} />
           ),
         }}
       />
@@ -104,14 +92,21 @@ export default function TabsLayout() {
   )
 }
 
+// ─── Styles ───────────────────────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
   tabBar: {
     position: 'absolute',
-    borderTopWidth: 0,
-    height: 60 + SAFE_BOTTOM,
-    paddingBottom: SAFE_BOTTOM,
+    borderTopWidth: 0.5,
+    borderTopColor: colors.border,
+    height: 64 + SAFE_BOTTOM,
+    paddingBottom: SAFE_BOTTOM + 10,
     backgroundColor: 'transparent',
     elevation: 0,
+  },
+  tabLabel: {
+    fontFamily: typography.sans,
+    fontSize: 10,
   },
   createBtn: {
     top: -20,
@@ -122,13 +117,13 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: COLORS.accent,
+    backgroundColor: colors.ink,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: COLORS.accent,
+    shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 10,
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 8,
   },
 })

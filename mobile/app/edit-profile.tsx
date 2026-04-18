@@ -56,7 +56,7 @@ export default function EditProfileScreen() {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: 'images',
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
@@ -81,8 +81,8 @@ export default function EditProfileScreen() {
   }
 
   const toggleCategory = (cat: ArtCategory) => {
-    setSelectedCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    setSelectedCategories((prev: ArtCategory[]) =>
+      prev.includes(cat) ? prev.filter((c: ArtCategory) => c !== cat) : [...prev, cat]
     )
   }
 
@@ -97,6 +97,7 @@ export default function EditProfileScreen() {
       const updated = await userService.updateProfile({
         displayName: displayName.trim(),
         bio: bio.trim() || undefined,
+        artCategories: selectedCategories,
       })
       setUser(updated)
       router.back()

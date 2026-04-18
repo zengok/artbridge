@@ -75,7 +75,7 @@ export const rankingService = {
 
         // Notifications
         if (rank === 1) {
-          await notificationService.createNotification({
+          await notificationService.create({
             userId: post.userId,
             type: 'RANKING',
             title: '🏆 Tebrikler!',
@@ -83,7 +83,7 @@ export const rankingService = {
             referenceId: post.id
           });
         } else if (rank <= 3) {
-          await notificationService.createNotification({
+          await notificationService.create({
             userId: post.userId,
             type: 'RANKING',
             title: '🏆 Podyum!',

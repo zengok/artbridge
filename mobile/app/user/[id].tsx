@@ -136,29 +136,50 @@ export default function UserProfileScreen() {
             </View>
           )}
 
-          {/* Follow button */}
+          {/* Follow + Mesaj butonu satırı */}
           {!profile.isOwnProfile && (
-            <TouchableOpacity
-              style={[styles.followBtn, profile.isFollowing && styles.followBtnActive]}
-              onPress={handleFollowPress}
-              disabled={followMutation.isPending || unfollowMutation.isPending}
-              activeOpacity={0.75}
-            >
-              {(followMutation.isPending || unfollowMutation.isPending) ? (
-                <ActivityIndicator size="small" color={profile.isFollowing ? COLORS.textPrimary : COLORS.textOnAccent} />
-              ) : (
-                <>
-                  <Ionicons
-                    name={profile.isFollowing ? 'checkmark' : 'person-add-outline'}
-                    size={16}
-                    color={profile.isFollowing ? COLORS.textPrimary : COLORS.textOnAccent}
-                  />
-                  <Text style={[styles.followBtnText, profile.isFollowing && styles.followBtnTextActive]}>
-                    {profile.isFollowing ? 'Takip Ediliyor' : 'Takip Et'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
+            <View style={styles.actionRow}>
+              <TouchableOpacity
+                style={[styles.followBtn, profile.isFollowing && styles.followBtnActive]}
+                onPress={handleFollowPress}
+                disabled={followMutation.isPending || unfollowMutation.isPending}
+                activeOpacity={0.75}
+              >
+                {(followMutation.isPending || unfollowMutation.isPending) ? (
+                  <ActivityIndicator size="small" color={profile.isFollowing ? COLORS.textPrimary : COLORS.textOnAccent} />
+                ) : (
+                  <>
+                    <Ionicons
+                      name={profile.isFollowing ? 'checkmark' : 'person-add-outline'}
+                      size={16}
+                      color={profile.isFollowing ? COLORS.textPrimary : COLORS.textOnAccent}
+                    />
+                    <Text style={[styles.followBtnText, profile.isFollowing && styles.followBtnTextActive]}>
+                      {profile.isFollowing ? 'Takip Ediliyor' : 'Takip Et'}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              {/* DM — sohbet başlat */}
+              <TouchableOpacity
+                style={styles.msgBtn}
+                onPress={async () => {
+                  try {
+                    const api = (await import('../../services/api')).default
+                    const res = await api.post('/messages/conversations', { otherUserId: profile.id })
+                    const convId = res.data?.data?.conversation?.id ?? res.data?.data?.id
+                    if (convId) router.push(`/conversation/${convId}` as any)
+                  } catch (err) {
+                    if (__DEV__) console.error('[DM]', err)
+                  }
+                }}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="paper-plane-outline" size={16} color={COLORS.textPrimary} />
+                <Text style={styles.msgBtnText}>Mesaj</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
 
@@ -322,7 +343,13 @@ const styles = StyleSheet.create({
   },
   chipIcon: { fontSize: 12 },
   chipLabel: { fontSize: FONT.xs, fontWeight: WEIGHT.semibold },
+  actionRow: {
+    flexDirection: 'row',
+    gap: SPACE.sm,
+    marginTop: SPACE.md,
+  },
   followBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -342,6 +369,23 @@ const styles = StyleSheet.create({
     color: COLORS.textOnAccent,
   },
   followBtnTextActive: {
+    color: COLORS.textPrimary,
+  },
+  msgBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACE.xs,
+    paddingVertical: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: 'transparent',
+  },
+  msgBtnText: {
+    fontSize: FONT.sm,
+    fontWeight: WEIGHT.semibold,
     color: COLORS.textPrimary,
   },
 

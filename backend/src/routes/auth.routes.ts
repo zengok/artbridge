@@ -63,4 +63,7 @@ if (googleConfigured) {
 
 router.get('/google/error', authController.googleCallbackError)
 
+// POST /api/v1/auth/google/token  (Mobile — ID token doğrula, JWT dön)
+router.post('/google/token', authLimiter, authController.googleTokenSignIn)
+
 export default router

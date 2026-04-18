@@ -1,15 +1,19 @@
-import React, { useState } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, StatusBar } from 'react-native'
+import React, { useState, useEffect } from 'react'
+import {
+  View, TextInput, TouchableOpacity, StyleSheet, ScrollView, StatusBar,
+} from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuthStore } from '../../store/authStore'
 import { useToast } from '../../components/ui/ToastManager'
-import AppButton from '../../components/ui/AppButton'
-import AppInput from '../../components/ui/AppInput'
-import SocialButton from '../../components/ui/SocialButton'
-import AuthHeader from '../../components/ui/AuthHeader'
-import KeyboardAvoidingWrapper from '../../components/ui/KeyboardAvoidingWrapper'
-import { COLORS, FONT, WEIGHT, SPACE, RADIUS } from '../../constants/theme'
+import { useGoogleAuth } from '../../hooks/useGoogleAuth'
+import { colors, spacing, radius, typography } from '../../src/theme/tokens'
+import {
+  DisplayTitle, SectionTitle, Caption, Label,
+} from '../../components/ui/Typography'
+import Button from '../../components/ui/Button'
+
+// ─── Validation ───────────────────────────────────────────────────────────────
 
 interface FormErrors { email?: string; password?: string }
 
@@ -23,20 +27,29 @@ function validate(email: string, password: string): FormErrors {
 
 function extractMessage(err: unknown): string {
   if (err && typeof err === 'object' && 'response' in err) {
-    const e = err as { response?: { data?: { message?: string } } }
-    return e.response?.data?.message ?? (e.response?.data as any)?.error ?? 'Giriş yapılamadı'
+    const e = err as { response?: { data?: { message?: string, error?: string } } }
+    return e.response?.data?.message ?? e.response?.data?.error ?? 'Giriş yapılamadı'
   }
   return 'Giriş yapılamadı'
 }
 
+// ─── Screen ───────────────────────────────────────────────────────────────────
+
 export default function Login() {
   const router = useRouter()
-  const { login, isLoading } = useAuthStore()
+  const { login, isLoading, isAuthenticated } = useAuthStore()
   const { show: showToast } = useToast()
+  const { signIn: googleSignIn, loading: googleLoading, configured: googleConfigured } = useGoogleAuth()
 
-  const [email, setEmail] = useState('')
+  const [email, setEmail]       = useState('')
   const [password, setPassword] = useState('')
-  const [errors, setErrors] = useState<FormErrors>({})
+  const [errors, setErrors]     = useState<FormErrors>({})
+
+  useEffect(() => {
+    if (isAuthenticated && !isLoading) {
+      router.replace('/(tabs)')
+    }
+  }, [isAuthenticated, isLoading])
 
   const handleLogin = async () => {
     const errs = validate(email.trim(), password)
@@ -50,85 +63,192 @@ export default function Login() {
     }
   }
 
+  const handleGoogleSignIn = () => {
+    try { googleSignIn() } catch { showToast('Google ile giriş başarısız', 'error') }
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
-      <KeyboardAvoidingWrapper>
-        <AuthHeader title="Tekrar Hoşgeldin 👋" subtitle="Hesabına giriş yap" showBack={false} />
+      <StatusBar barStyle="dark-content" backgroundColor={colors.cream} />
 
-        <AppInput
-          label="E-posta"
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Logo */}
+        <View style={styles.logoArea}>
+          <DisplayTitle style={styles.logoTitle}>ArtBridge</DisplayTitle>
+          <Caption style={styles.logoCaption}>Sanatı birbirine bağla</Caption>
+        </View>
+
+        {/* Welcome */}
+        <SectionTitle style={styles.welcome}>Hoş geldin</SectionTitle>
+
+        {/* E-posta */}
+        <Label style={styles.fieldLabel}>E-posta</Label>
+        <TextInput
+          style={[styles.input, errors.email ? styles.inputError : null]}
           placeholder="ornek@mail.com"
+          placeholderTextColor={colors.muted}
           value={email}
           onChangeText={(t) => { setEmail(t); setErrors((e) => ({ ...e, email: undefined })) }}
-          error={errors.email}
           keyboardType="email-address"
           autoCapitalize="none"
-          accessibilityHint="E-posta adresinizi girin"
           returnKeyType="next"
         />
+        {errors.email ? <Caption style={styles.errorText}>{errors.email}</Caption> : null}
 
-        <AppInput
-          label="Şifre"
+        {/* Şifre */}
+        <Label style={styles.fieldLabel}>Şifre</Label>
+        <TextInput
+          style={[styles.input, errors.password ? styles.inputError : null]}
           placeholder="••••••••"
+          placeholderTextColor={colors.muted}
           value={password}
           onChangeText={(t) => { setPassword(t); setErrors((e) => ({ ...e, password: undefined })) }}
-          error={errors.password}
           secureTextEntry
-          accessibilityHint="Şifrenizi girin"
           returnKeyType="done"
           onSubmitEditing={handleLogin}
         />
+        {errors.password ? <Caption style={styles.errorText}>{errors.password}</Caption> : null}
 
         <TouchableOpacity
-          onPress={() => router.push('/(auth)/forgot-password')}
           style={styles.forgotLink}
-          accessibilityRole="link"
-          accessibilityLabel="Şifremi unuttum"
+          onPress={() => router.push('/(auth)/forgot-password')}
         >
-          <Text style={styles.forgotText}>Şifremi Unuttum</Text>
+          <Caption style={styles.forgotText}>Şifremi Unuttum</Caption>
         </TouchableOpacity>
 
-        <AppButton
-          title="Giriş Yap"
+        {/* Giriş butonu */}
+        <Button
+          label="Giriş Yap"
+          variant="primary"
           onPress={handleLogin}
           loading={isLoading}
           fullWidth
-          variant="primary"
         />
 
+        {/* Divider */}
         <View style={styles.divider}>
           <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>veya</Text>
+          <Caption style={styles.dividerText}>veya</Caption>
           <View style={styles.dividerLine} />
         </View>
 
-        <SocialButton onPress={() => showToast('Google girişi yakında aktif olacak', 'info')} />
+        {/* Sosyal butonlar */}
+        {googleConfigured && (
+          <>
+            <Button
+              label="Google ile devam et"
+              variant="outline"
+              onPress={handleGoogleSignIn}
+              loading={googleLoading}
+              fullWidth
+            />
+            <View style={styles.gap} />
+          </>
+        )}
+        <Button
+          label="Telefon ile giriş"
+          variant="outline"
+          onPress={() => router.push('/(auth)/register')}
+          fullWidth
+        />
 
+        {/* Footer */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Hesabın yok mu? </Text>
-          <TouchableOpacity onPress={() => router.replace('/(auth)/register')} accessibilityRole="link">
-            <Text style={styles.footerLink}>Kayıt Ol</Text>
+          <Caption>Hesabın yok mu? </Caption>
+          <TouchableOpacity onPress={() => router.replace('/(auth)/register')}>
+            <Caption style={styles.footerLink}>Kayıt Ol</Caption>
           </TouchableOpacity>
         </View>
-      </KeyboardAvoidingWrapper>
+      </ScrollView>
     </SafeAreaView>
   )
 }
 
+// ─── Styles ───────────────────────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bg },
-  forgotLink: { alignSelf: 'flex-end', marginBottom: SPACE.lg },
-  forgotText: { color: COLORS.accent, fontSize: FONT.sm, fontWeight: WEIGHT.medium },
+  safe: {
+    flex: 1,
+    backgroundColor: colors.cream,
+  },
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.xxl,
+  },
+  logoArea: {
+    alignItems: 'center',
+    marginBottom: spacing.xxl + spacing.md,
+  },
+  logoTitle: {
+    fontSize: 36,
+  },
+  logoCaption: {
+    marginTop: spacing.sm,
+    fontStyle: 'italic',
+  },
+  welcome: {
+    marginBottom: spacing.xl,
+  },
+  fieldLabel: {
+    marginBottom: spacing.sm,
+    marginTop: spacing.md,
+  },
+  input: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 13,
+    fontFamily: typography.sans,
+    fontSize: 14,
+    color: colors.ink,
+  },
+  inputError: {
+    borderColor: colors.accent,
+  },
+  errorText: {
+    color: colors.accent,
+    marginTop: 4,
+  },
+  forgotLink: {
+    alignSelf: 'flex-end',
+    marginTop: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  forgotText: {
+    color: colors.accent,
+  },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: SPACE.lg,
-    gap: SPACE.md,
+    marginVertical: spacing.xl,
+    gap: spacing.md,
   },
-  dividerLine: { flex: 1, height: 1, backgroundColor: COLORS.border },
-  dividerText: { fontSize: FONT.sm, color: COLORS.textMuted },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: SPACE.xl },
-  footerText: { fontSize: FONT.sm, color: COLORS.textSecondary },
-  footerLink: { fontSize: FONT.sm, color: COLORS.accent, fontWeight: WEIGHT.semibold },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  dividerText: {
+    paddingHorizontal: 4,
+  },
+  gap: {
+    height: spacing.sm,
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: spacing.xl,
+  },
+  footerLink: {
+    color: colors.accent,
+    fontFamily: typography.sansMedium,
+  },
 })

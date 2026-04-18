@@ -33,6 +33,8 @@ export interface UserProfile extends User {
   };
 }
 
+export type VideoStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
+
 export interface Post {
   id: string;
   userId: string;
@@ -41,14 +43,46 @@ export interface Post {
   description?: string;
   mediaUrls: string[];
   thumbnailUrl?: string;
-  mediaType: string;
+  mediaType: 'image' | 'video';
+  contentType?: 'POST' | 'REEL';
+  // Video metadata
+  videoDuration?: number;
+  videoWidth?: number;
+  videoHeight?: number;
+  videoAspectRatio?: string;
+  audioEnabled?: boolean;
+  processingStatus?: VideoStatus;
   likeCount: number;
   commentCount: number;
   shareCount: number;
+  viewCount?: number;
   isLiked?: boolean;
+  isSaved?: boolean;
   createdAt: string;
   updatedAt: string;
   user: User;
+}
+
+// Video yükleme iş akışı için tipler
+export interface VideoUploadState {
+  step: 'idle' | 'selecting' | 'editing' | 'uploading' | 'confirming' | 'done' | 'error'
+  uri?: string
+  mimeType?: string
+  fileSizeBytes?: number
+  durationSeconds?: number
+  width?: number
+  height?: number
+  // Düzenleyici state
+  audioEnabled: boolean
+  trimStart: number   // saniye
+  trimEnd?: number    // saniye (undefined = video sonu)
+  aspectRatio?: string
+  // Upload state
+  uploadJobId?: string
+  uploadUrl?: string
+  publicUrl?: string
+  uploadProgress: number
+  errorMessage?: string
 }
 
 export interface PaginatedResponse<T> {
@@ -68,13 +102,14 @@ export interface CreatePostData {
 
 export interface UploadResult {
   url: string;
-  publicId: string;
-  format: string;
+  thumbnailUrl?: string;
+  // Opsiyonel genişletilmiş alanlar (S3/Cloudinary)
+  publicId?: string;
+  format?: string;
   width?: number;
   height?: number;
-  bytes: number;
-  thumbnailUrl?: string;
-  mediaType: 'image' | 'video';
+  bytes?: number;
+  mediaType?: 'image' | 'video';
 }
 
 // Kategori metadata

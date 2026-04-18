@@ -1,8 +1,9 @@
 import { useState, useCallback } from 'react'
 import {
-  View, Text, FlatList, TouchableOpacity, StyleSheet,
+  View, Text, TouchableOpacity, StyleSheet,
   RefreshControl, ActivityIndicator, StatusBar,
 } from 'react-native'
+import { FlashList } from '@shopify/flash-list'
 import { Image } from 'expo-image'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useFocusEffect, router } from 'expo-router'
@@ -16,6 +17,7 @@ const NOTIF_ICONS: Record<string, { name: keyof typeof Ionicons.glyphMap; color:
   LIKE:    { name: 'heart',          color: COLORS.accent  },
   COMMENT: { name: 'chatbubble',     color: COLORS.info    },
   FOLLOW:  { name: 'person-add',     color: COLORS.success },
+  SHARE:   { name: 'share-social',   color: COLORS.textSecondary },
   SYSTEM:  { name: 'notifications',  color: COLORS.gold    },
 }
 
@@ -41,7 +43,7 @@ export default function NotificationsScreen() {
       const result = await notificationService.getNotifications()
       setNotifications(result.data || [])
     } catch (error) {
-      console.error('[NOTIFS]', error)
+      if (__DEV__) console.error('[NOTIFS]', error)
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -53,21 +55,21 @@ export default function NotificationsScreen() {
   const handleMarkAllRead = async () => {
     try {
       await notificationService.markAllAsRead()
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+      setNotifications((prev: Notification[]) => prev.map((n: Notification) => ({ ...n, isRead: true })))
     } catch (error) {
-      console.error('[MARK READ]', error)
+      if (__DEV__) console.error('[MARK READ]', error)
     }
   }
 
   const handleNotifPress = (notif: Notification) => {
-    if (notif.type === 'LIKE' || notif.type === 'COMMENT') {
+    if (notif.type === 'LIKE' || notif.type === 'COMMENT' || notif.type === 'SHARE') {
       if (notif.referenceId) router.push(`/post/${notif.referenceId}`)
     } else if (notif.type === 'FOLLOW') {
       if (notif.actorId) router.push(`/user/${notif.actorId}`)
     }
   }
 
-  const hasUnread = notifications.some((n) => !n.isRead)
+  const hasUnread = notifications.some((n: Notification) => !n.isRead)
 
   const renderItem = ({ item }: { item: Notification }) => {
     const icon = NOTIF_ICONS[item.type] ?? NOTIF_ICONS.SYSTEM
@@ -126,14 +128,12 @@ export default function NotificationsScreen() {
       {loading ? (
         <ActivityIndicator color={COLORS.accent} style={{ marginTop: 60 }} />
       ) : (
-        <FlatList
+        <FlashList
           data={notifications}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
-          contentContainerStyle={[
-            styles.listContent,
-            notifications.length === 0 && { flex: 1 },
-          ]}
+          estimatedItemSize={74}
+          contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl

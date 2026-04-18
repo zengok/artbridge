@@ -44,7 +44,7 @@ export default function SplashScreen() {
     taglineY.value = withDelay(600, withSpring(0, { damping: 14, stiffness: 90 }))
 
     const timer = setTimeout(() => {
-      router.replace('/(auth)/onboarding')
+      router.replace('/(auth)/veor-intro' as never)
     }, 2600)
 
     return () => clearTimeout(timer)

@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useMemo, useState, useEffect } from 'react';
+import { forwardRef, useCallback, useMemo, useState, useEffect } from 'react'
 import {
   View,
   Text,
@@ -7,30 +7,37 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
-} from 'react-native';
-import { Image } from 'expo-image';
-import { BottomSheetModal, BottomSheetFlatList, BottomSheetBackdrop } from '@gorhom/bottom-sheet';
-import { postService } from '../services/post.service';
-import { useAuthStore } from '../store/authStore';
-import { formatRelativeTime } from '../utils/time';
+} from 'react-native'
+import { Image } from 'expo-image'
+import { Ionicons } from '@expo/vector-icons'
+import { BottomSheetModal, BottomSheetFlatList, BottomSheetBackdrop, BottomSheetBackdropProps } from '@gorhom/bottom-sheet'
+import { postService } from '../services/post.service'
+import { useAuthStore } from '../store/authStore'
+import { formatRelativeTime } from '../utils/time'
+import { COLORS, FONT, WEIGHT, SPACE, RADIUS } from '../constants/theme'
 
 interface CommentSheetProps {
-  postId: string | null;
-  onCommentAdded?: () => void;
+  postId: string | null
+  onCommentAdded?: () => void
 }
 
 export const CommentSheet = forwardRef<BottomSheetModal, CommentSheetProps>(
   ({ postId, onCommentAdded }, ref) => {
-    const [comments, setComments] = useState<any[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [inputText, setInputText] = useState('');
-    const [sending, setSending] = useState(false);
-    const currentUser = useAuthStore((state) => state.user);
-    
-    const snapPoints = useMemo(() => ['60%', '90%'], []);
-    
+    const [comments, setComments] = useState<Array<{
+      id: string;
+      content: string;
+      user: { id: string; displayName: string; avatarUrl?: string };
+      createdAt: string;
+    }>>([])
+    const [loading, setLoading] = useState(false)
+    const [inputText, setInputText] = useState('')
+    const [sending, setSending] = useState(false)
+    const currentUser = useAuthStore((state) => state.user)
+
+    const snapPoints = useMemo(() => ['60%', '90%'], [])
+
     const renderBackdrop = useCallback(
-      (props: any) => (
+      (props: BottomSheetBackdropProps) => (
         <BottomSheetBackdrop
           {...props}
           disappearsOnIndex={-1}
@@ -39,41 +46,43 @@ export const CommentSheet = forwardRef<BottomSheetModal, CommentSheetProps>(
         />
       ),
       []
-    );
-    
+    )
+
     const loadComments = async () => {
-      if (!postId) return;
+      if (!postId) return
       try {
-        setLoading(true);
-        const result = await postService.getComments(postId);
-        setComments(result.data || []);
+        setLoading(true)
+        const result = await postService.getComments(postId)
+        setComments(result.data || [])
       } catch (error) {
-        console.error('[COMMENTS] Load error:', error);
+        if (__DEV__) console.error('[COMMENTS] Load error:', error)
       } finally {
-        setLoading(false);
+        setLoading(false)
       }
-    };
-    
+    }
+
+    // postId değiştiğinde önceki yorumları temizle
     useEffect(() => {
-      if (postId) loadComments();
-    }, [postId]);
-    
+      setComments([])
+      if (postId) loadComments()
+    }, [postId])
+
     const handleSend = async () => {
-      if (!inputText.trim() || !postId || sending) return;
-      
+      if (!inputText.trim() || !postId || sending) return
       try {
-        setSending(true);
-        const newComment = await postService.createComment(postId, inputText.trim());
-        setComments((prev) => [newComment, ...prev]);
-        setInputText('');
-        onCommentAdded?.();
-      } catch (error: any) {
-        Alert.alert('Hata', error.response?.data?.error || 'Yorum eklenemedi');
+        setSending(true)
+        const newComment = await postService.createComment(postId, inputText.trim())
+        setComments((prev) => [newComment, ...prev])
+        setInputText('')
+        onCommentAdded?.()
+      } catch (error: unknown) {
+        const msg = (error as { response?: { data?: { error?: string } } }).response?.data?.error;
+        Alert.alert('Hata', msg || 'Yorum eklenemedi')
       } finally {
-        setSending(false);
+        setSending(false)
       }
-    };
-    
+    }
+
     const handleDelete = async (commentId: string) => {
       Alert.alert('Yorumu sil', 'Bu yorumu silmek istediğinize emin misiniz?', [
         { text: 'İptal', style: 'cancel' },
@@ -82,43 +91,53 @@ export const CommentSheet = forwardRef<BottomSheetModal, CommentSheetProps>(
           style: 'destructive',
           onPress: async () => {
             try {
-              await postService.deleteComment(commentId);
-              setComments((prev) => prev.filter((c) => c.id !== commentId));
-            } catch (error) {
-              Alert.alert('Hata', 'Yorum silinemedi');
+              await postService.deleteComment(commentId)
+              setComments((prev) => prev.filter((c) => c.id !== commentId))
+            } catch {
+              Alert.alert('Hata', 'Yorum silinemedi')
             }
           },
         },
-      ]);
-    };
-    
+      ])
+    }
+
     return (
       <BottomSheetModal
         ref={ref}
         snapPoints={snapPoints}
         backdropComponent={renderBackdrop}
         enablePanDownToClose
+        backgroundStyle={styles.sheetBg}
+        handleIndicatorStyle={styles.handle}
       >
         <View style={styles.container}>
-          <Text style={styles.header}>
-            Yorumlar {comments.length > 0 && `(${comments.length})`}
-          </Text>
-          
+          {/* Header */}
+          <View style={styles.header}>
+            <Text style={styles.headerTitle}>
+              Yorumlar{comments.length > 0 ? ` (${comments.length})` : ''}
+            </Text>
+          </View>
+
+          {/* Liste */}
           {loading ? (
-            <ActivityIndicator size="large" color="#1A5276" style={{ marginTop: 40 }} />
+            <ActivityIndicator size="large" color={COLORS.accent} style={{ marginTop: 40 }} />
           ) : (
             <BottomSheetFlatList
               data={comments}
               keyExtractor={(item) => item.id}
-              removeClippedSubviews={true}
+              removeClippedSubviews
               maxToRenderPerBatch={5}
               renderItem={({ item }) => (
                 <View style={styles.commentItem}>
                   <Image
                     source={{
-                      uri: item.user.avatarUrl || `https://i.pravatar.cc/150?u=${item.user.id}`,
+                      uri:
+                        item.user.avatarUrl ||
+                        `https://ui-avatars.com/api/?name=${item.user.displayName}&background=1A1A2E&color=fff&size=80`,
                     }}
                     style={styles.avatar}
+                    contentFit="cover"
+                    transition={200}
                   />
                   <View style={styles.commentContent}>
                     <View style={styles.commentHeader}>
@@ -127,8 +146,8 @@ export const CommentSheet = forwardRef<BottomSheetModal, CommentSheetProps>(
                     </View>
                     <Text style={styles.commentText}>{item.content}</Text>
                     {item.user.id === currentUser?.id && (
-                      <TouchableOpacity onPress={() => handleDelete(item.id)}>
-                        <Text style={styles.deleteButton}>Sil</Text>
+                      <TouchableOpacity onPress={() => handleDelete(item.id)} hitSlop={8}>
+                        <Text style={styles.deleteBtn}>Sil</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -137,92 +156,168 @@ export const CommentSheet = forwardRef<BottomSheetModal, CommentSheetProps>(
               contentContainerStyle={styles.listContent}
               ListEmptyComponent={
                 <View style={styles.empty}>
-                  <Text style={styles.emptyIcon}>💬</Text>
+                  <Ionicons name="chatbubble-outline" size={48} color={COLORS.textMuted} />
                   <Text style={styles.emptyText}>Henüz yorum yok</Text>
                   <Text style={styles.emptySubtext}>İlk yorumu sen yap!</Text>
                 </View>
               }
             />
           )}
-          
-          <View style={styles.inputContainer}>
+
+          {/* Input */}
+          <View style={styles.inputRow}>
             <Image
               source={{
-                uri: currentUser?.avatarUrl || `https://i.pravatar.cc/150?u=${currentUser?.id}`,
+                uri:
+                  currentUser?.avatarUrl ||
+                  `https://ui-avatars.com/api/?name=${currentUser?.displayName ?? 'U'}&background=1A1A2E&color=fff&size=80`,
               }}
               style={styles.inputAvatar}
+              contentFit="cover"
             />
             <TextInput
               style={styles.input}
               placeholder="Yorum yaz..."
-              placeholderTextColor="#95A5A6"
+              placeholderTextColor={COLORS.textMuted}
               value={inputText}
               onChangeText={setInputText}
               multiline
               maxLength={1000}
             />
             <TouchableOpacity
-              style={[styles.sendButton, (!inputText.trim() || sending) && styles.sendButtonDisabled]}
+              style={[styles.sendBtn, (!inputText.trim() || sending) && styles.sendBtnDisabled]}
               onPress={handleSend}
               disabled={!inputText.trim() || sending}
             >
-              {sending ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.sendText}>Gönder</Text>}
+              {sending ? (
+                <ActivityIndicator color={COLORS.textOnAccent} size="small" />
+              ) : (
+                <Ionicons name="send" size={18} color={COLORS.textOnAccent} />
+              )}
             </TouchableOpacity>
           </View>
         </View>
       </BottomSheetModal>
-    );
+    )
   }
-);
+)
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#2C3E50',
-    textAlign: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+  sheetBg: {
+    backgroundColor: COLORS.bgCard,
   },
-  listContent: { padding: 16 },
-  commentItem: { flexDirection: 'row', marginBottom: 16 },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F0F0F0' },
-  commentContent: { flex: 1, marginLeft: 12 },
-  commentHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  displayName: { fontSize: 14, fontWeight: '600', color: '#2C3E50' },
-  time: { fontSize: 11, color: '#95A5A6' },
-  commentText: { fontSize: 14, color: '#2C3E50', lineHeight: 20, marginTop: 2 },
-  deleteButton: { fontSize: 12, color: '#E74C3C', marginTop: 4 },
-  empty: { alignItems: 'center', paddingVertical: 60 },
-  emptyIcon: { fontSize: 48, marginBottom: 12 },
-  emptyText: { fontSize: 16, fontWeight: '600', color: '#2C3E50' },
-  emptySubtext: { fontSize: 13, color: '#7F8C8D', marginTop: 4 },
-  inputContainer: {
+  handle: {
+    backgroundColor: COLORS.border,
+    width: 36,
+  },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.bgCard,
+  },
+  header: {
+    paddingVertical: SPACE.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.divider,
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: FONT.md,
+    fontWeight: WEIGHT.bold,
+    color: COLORS.textPrimary,
+  },
+  listContent: {
+    padding: SPACE.lg,
+    paddingBottom: SPACE.xl,
+  },
+  commentItem: {
+    flexDirection: 'row',
+    marginBottom: SPACE.lg,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.border,
+  },
+  commentContent: {
+    flex: 1,
+    marginLeft: SPACE.md,
+  },
+  commentHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    gap: 8,
+    gap: SPACE.sm,
+    marginBottom: 2,
   },
-  inputAvatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#F0F0F0' },
+  displayName: {
+    fontSize: FONT.sm,
+    fontWeight: WEIGHT.semibold,
+    color: COLORS.textPrimary,
+  },
+  time: {
+    fontSize: FONT.xs,
+    color: COLORS.textMuted,
+  },
+  commentText: {
+    fontSize: FONT.sm,
+    color: COLORS.textSecondary,
+    lineHeight: 20,
+  },
+  deleteBtn: {
+    fontSize: FONT.xs,
+    color: COLORS.error,
+    marginTop: SPACE.xs,
+  },
+  empty: {
+    alignItems: 'center',
+    paddingVertical: 60,
+    gap: SPACE.md,
+  },
+  emptyText: {
+    fontSize: FONT.md,
+    fontWeight: WEIGHT.semibold,
+    color: COLORS.textSecondary,
+  },
+  emptySubtext: {
+    fontSize: FONT.sm,
+    color: COLORS.textMuted,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACE.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.divider,
+    gap: SPACE.sm,
+    backgroundColor: COLORS.bgCard,
+  },
+  inputAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.border,
+  },
   input: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 14,
+    backgroundColor: COLORS.bgInput,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.sm + 2,
+    fontSize: FONT.sm,
+    color: COLORS.textPrimary,
     maxHeight: 100,
   },
-  sendButton: {
-    backgroundColor: '#1A5276',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
+  sendBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.accent,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  sendButtonDisabled: { opacity: 0.5 },
-  sendText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-});
+  sendBtnDisabled: {
+    opacity: 0.4,
+  },
+})

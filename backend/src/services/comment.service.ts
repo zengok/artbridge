@@ -126,20 +126,25 @@ export const commentService = {
   
   /**
    * Yorum sil (soft delete)
+   * Silme yetkisi: yorum sahibi VEYA gönderi sahibi
    */
   async deleteComment(commentId: string, userId: string) {
     const comment = await prisma.comment.findUnique({
       where: { id: commentId },
+      include: { post: { select: { userId: true } } },
     });
-    
+
     if (!comment) {
       throw new Error('Yorum bulunamadı');
     }
-    
-    if (comment.userId !== userId) {
+
+    // Yorum sahibi veya gönderi sahibi silebilir
+    const isCommentOwner = comment.userId === userId;
+    const isPostOwner = comment.post?.userId === userId;
+    if (!isCommentOwner && !isPostOwner) {
       throw new Error('Bu yorumu silme yetkiniz yok');
     }
-    
+
     await prisma.$transaction([
       prisma.comment.update({
         where: { id: commentId },
@@ -150,7 +155,7 @@ export const commentService = {
         data: { commentCount: { decrement: 1 } },
       }),
     ]);
-    
+
     return { success: true };
   },
 };

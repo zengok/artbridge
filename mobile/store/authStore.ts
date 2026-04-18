@@ -21,12 +21,14 @@ interface AuthState {
   refreshToken: string | null
   isAuthenticated: boolean
   isLoading: boolean
+  isGoogleLoading: boolean
   error: string | null
 
   setTokens: (access: string, refresh: string) => Promise<void>
   setUser: (user: User) => void
   login: (email: string, password: string) => Promise<void>
   register: (data: RegisterPayload) => Promise<void>
+  googleSignIn: (idToken: string) => Promise<void>
   logout: () => Promise<void>
   clearError: () => void
   hydrateFromStorage: () => Promise<void>
@@ -39,6 +41,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   refreshToken: null,
   isAuthenticated: false,
   isLoading: true,
+  isGoogleLoading: false,
   error: null,
 
   setTokens: async (access, refresh) => {
@@ -62,13 +65,32 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  googleSignIn: async (idToken) => {
+    set({ isGoogleLoading: true, error: null })
+    try {
+      const res = await api.post('/auth/google/token', { idToken })
+      const { user, accessToken, refreshToken } = res.data.data
+      await get().setTokens(accessToken, refreshToken)
+      set({ user, isGoogleLoading: false })
+    } catch (err: unknown) {
+      set({ isGoogleLoading: false, error: extractMessage(err) })
+      throw err
+    }
+  },
+
   register: async (data) => {
     set({ isLoading: true, error: null })
     try {
-      await api.post('/auth/register', data)
-      // Kayıt başarılı — e-posta doğrulama gerektiğinden token set etmiyoruz.
-      // Kullanıcı doğrulama sonrası login yapacak.
-      set({ isLoading: false })
+      const res = await api.post('/auth/register', data)
+      const { user, accessToken, refreshToken } = res.data.data ?? {}
+      if (accessToken && refreshToken && user) {
+        // Sunucu otomatik doğruladı (IS_DEV_WITHOUT_EMAIL=true) — direkt giriş yap
+        await get().setTokens(accessToken, refreshToken)
+        set({ user, isLoading: false })
+      } else {
+        // E-posta doğrulaması bekleniyor
+        set({ isLoading: false })
+      }
     } catch (err: unknown) {
       set({ isLoading: false, error: extractMessage(err) })
       throw err
@@ -109,7 +131,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return
       }
       const res = await api.get('/users/me')
-      const user: User = res.data.data
+      // Backend: { success, data: { user } } — bazı sürümlerde data.user, bazılarında data doğrudan user
+      const user: User = res.data.data?.user ?? res.data.data
       set({ user, accessToken: token, refreshToken: refresh ?? null, isAuthenticated: true, isLoading: false })
     } catch {
       await SecureStore.deleteItemAsync(TOKEN_KEY)

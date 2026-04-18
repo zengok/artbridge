@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useEffect } from 'react'
 import {
   View, Text, StyleSheet, ActivityIndicator,
   TouchableOpacity, ScrollView, StatusBar,
@@ -10,6 +10,7 @@ import { BottomSheetModal } from '@gorhom/bottom-sheet'
 import { usePost } from '../../hooks/usePosts'
 import PostCard from '../../components/PostCard'
 import { CommentSheet } from '../../components/CommentSheet'
+import { postService } from '../../services/post.service'
 import { COLORS, FONT, WEIGHT, SPACE, RADIUS } from '../../constants/theme'
 
 export default function PostDetailScreen() {
@@ -18,6 +19,13 @@ export default function PostDetailScreen() {
   const commentRef = useRef<BottomSheetModal>(null)
 
   const { data: post, isLoading, isError } = usePost(id as string, !!id)
+
+  // Gönderi açıldığında viewCount artır
+  useEffect(() => {
+    if (id) {
+      postService.incrementView(id as string)
+    }
+  }, [id])
 
   const Header = (
     <View style={styles.header}>

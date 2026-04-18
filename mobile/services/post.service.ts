@@ -2,36 +2,37 @@ import api from './api';
 import { Post, PaginatedResponse, CreatePostData, UploadResult } from '../types';
 
 export const postService = {
-  // Medya yükle
+  // Fotoğraf yükle — POST /upload/photo  (field: "photo")
+  // Video upload için video.service kullanın
   async uploadMedia(
     uri: string,
     type: 'image' | 'video' = 'image'
   ): Promise<UploadResult> {
-    const formData = new FormData();
-    
-    // URI'den dosya adı ve uzantı al
-    const filename = uri.split('/').pop() || `upload_${Date.now()}`;
-    const match = /\.(\w+)$/.exec(filename);
-    const ext = match ? match[1] : type === 'video' ? 'mp4' : 'jpg';
-    
-    const mimeType = type === 'video' 
-      ? `video/${ext}` 
-      : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
-    
-    formData.append('media', {
+    if (type === 'video') {
+      throw new Error('Video yüklemek için video.service kullanın')
+    }
+
+    const formData = new FormData()
+
+    // URI'den dosya adı ve mime tipi çıkar
+    const filename = uri.split('/').pop() || `photo_${Date.now()}.jpg`
+    const match = /\.(\w+)$/.exec(filename)
+    const ext = match ? match[1].toLowerCase() : 'jpg'
+    // JPEG için 'jpeg' mime tipi gerekli; diğerleri olduğu gibi
+    const mimeType = `image/${ext === 'jpg' ? 'jpeg' : ext}`
+
+    formData.append('photo', {
       uri,
       name: filename,
       type: mimeType,
-    } as any);
-    
-    const response = await api.post('/upload/media', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-      timeout: 60000, // 60 saniye
-    });
-    
-    return response.data.data;
+    } as any)
+
+    const response = await api.post('/upload/photo', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    })
+
+    return response.data.data
   },
   
   // Gönderi oluştur
@@ -113,8 +114,68 @@ export const postService = {
     const params = new URLSearchParams();
     if (cursor) params.append('cursor', cursor);
     params.append('limit', limit.toString());
-    
+
     const response = await api.get(`/users/${userId}/posts?${params.toString()}`);
+    return response.data.data;
+  },
+
+  // Paylaş — DB'ye Share kaydı oluşturur
+  async sharePost(postId: string): Promise<{ shareCount: number }> {
+    const response = await api.post(`/posts/${postId}/share`);
+    return response.data.data;
+  },
+
+  // Kaydet / Kaydı kaldır (toggle) — DB'ye SavedPost kaydı
+  async toggleSave(postId: string): Promise<{ saved: boolean }> {
+    const response = await api.post(`/posts/${postId}/save`);
+    return response.data.data;
+  },
+
+  // Kaydedilmiş gönderiler
+  async getSavedPosts(cursor?: string): Promise<PaginatedResponse<Post>> {
+    const params = new URLSearchParams();
+    if (cursor) params.append('cursor', cursor);
+    const response = await api.get(`/posts/saved?${params}`);
+    return response.data.data;
+  },
+
+  // Gönderi görüntüleme sayısını artır
+  async incrementView(postId: string): Promise<void> {
+    await api.post(`/posts/${postId}/view`).catch(() => {});
+  },
+
+  // Reels feed
+  async getReels(
+    cursor?: string,
+    limit: number = 15
+  ): Promise<{ data: Post[]; nextCursor: string | null; hasMore: boolean }> {
+    const params = new URLSearchParams();
+    if (cursor) params.append('cursor', cursor);
+    params.append('limit', limit.toString());
+    const response = await api.get(`/posts/reels?${params.toString()}`);
+    return response.data.data;
+  },
+
+  // Gönderi güncelle
+  async updatePost(
+    postId: string,
+    data: { title?: string; description?: string; category?: string }
+  ): Promise<Post> {
+    const response = await api.patch(`/posts/${postId}`, data);
+    return response.data.data.post;
+  },
+
+  // Gönderi ara (backend search)
+  async searchPosts(
+    query: string,
+    category?: string,
+    cursor?: string
+  ): Promise<{ items: Post[]; data?: Post[]; nextCursor: string | null; hasMore: boolean }> {
+    const params = new URLSearchParams();
+    params.append('q', query);
+    if (category) params.append('category', category);
+    if (cursor) params.append('cursor', cursor);
+    const response = await api.get(`/posts/search?${params.toString()}`);
     return response.data.data;
   },
 };
